@@ -28,6 +28,12 @@
 .ac-tabla tr.alerta td { background: rgba(154,43,43,.06); }
 .ac-tabla tfoot td { font-weight: 700; padding: 10px 10px; border-bottom: 0; font-variant-numeric: tabular-nums; }
 .ac-tabla tfoot td.v { padding-left: 14px; }
+/* el renglón del mail de vino súper escaso: chico y gris como el descuento de la tarjeta (.ac-desc), con links como "Cancelar" */
+.ac-esc { margin: 0 0 4px 10px; font-size: 12px; line-height: 1.4; color: #6a4a4f; }
+.ac-lin .ac-esc { margin: 4px 0 0; }
+.ac-esc-l { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--burgundy); cursor: pointer; text-decoration: underline; }
+.ac-esc-l:disabled { opacity: .55; cursor: default; }
+.ac-esc-msg { font-weight: 600; color: #5E6B3A; }
 .ac-err { margin: 0 0 4px 10px; font-size: 12px; color: #9A2B2B; font-weight: 600; }
 
 .ac-est { display: inline-block; min-width: 14px; font-size: 13px; text-align: center; }

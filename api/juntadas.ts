@@ -25,6 +25,7 @@
 // Escribe con AIRTABLE_WRITE_TOKEN; lee con el token de siempre. Puntaje total y Puntaje club son fórmulas/rollups de Airtable.
 import { BASE_ID, FLD, TBL, cavasDe, firmar, leerJson, listar, mandarMails, normalizarMail, sesionDe, usuarioPorId, verificar } from './_lib/sesion.js';
 import { armarInvitacion, armarSuspension, cambiosEntre, primerNombre } from './_lib/mailJuntada.js';
+import { destinatarios } from './_lib/destinatarios.js';
 import type { DatosMail } from './_lib/mailJuntada.js';
 import type { Usuario } from './_lib/sesion.js';
 
@@ -201,13 +202,7 @@ const APP = () => (process.env.APP_URL || 'https://edb.com.ar').replace(/\/$/, '
 type TokenRsvp = { u: string; j: string; r: 'va' | 'no'; p?: 1; f?: string; h?: string; s?: string; c?: string; x: number };
 const linkRsvp = (d: Omit<TokenRsvp, 'x'>) => `${APP()}/club/respuesta#t=${firmar({ ...d, x: Date.now() + DIAS_LINK * 86400000 }, RSVP)}`;
 const linkApp = () => `${APP()}/club/cava#consumos`;
-// las personas que reciben: nombre y mail (el mail nunca sale de acá)
-async function destinatarios(ids: string[]) {
-  if (!ids.length) return [];
-  const us = await listar(TBL.usuarios, [FLD.uNombre, FLD.uEmail], porIds([...new Set(ids)]));
-  return us.map(x => ({ id: x.id, nombre: primerNombre(String(x.fields[FLD.uNombre] ?? '')), email: normalizarMail(x.fields[FLD.uEmail]) }))
-    .filter((x): x is { id: string; nombre: string; email: string } => !!x.email);
-}
+// las personas que reciben: destinatarios() de api/_lib/destinatarios.ts (la usa también el mail de vino súper escaso)
 function datosMail(titulo: string, f: { fecha: string; hora: string; sede: string; maridaje: string; designados: string[] }, botPor: Map<string, any>): DatosMail {
   return {
     cava: titulo, fecha: f.fecha, hora: f.hora, sede: f.sede, maridaje: f.maridaje,

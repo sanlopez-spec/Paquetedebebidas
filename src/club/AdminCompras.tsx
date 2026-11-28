@@ -6,10 +6,11 @@ import { formatPesos } from './montos';
 import { Campo, Guardar, Hoja, useEnvio } from './Admin';
 import './admin-compras.css';
 
-interface Linea { id: string; vino: string; anada: number | null; bodega: string; cepa: string; cantidad: number; abiertas: number; costoArs: number; sugeridoArs: number }
+interface Linea { id: string; vino: string; anada: number | null; bodega: string; cepa: string; cantidad: number; abiertas: number; costoArs: number; sugeridoArs: number; vivino?: number | null; mailEscaso?: string | null }
 interface Opciones { cepa: string[]; region: string[]; provincia: string[]; tipo: string[]; formato: string[] }
 export interface Presupuesto { mes: string; botellas: number; cuota: number; asignado: number; saldoAnterior: number | null; disponible: number; queda: number; arrastre: boolean; dolar: number | null }
-export interface Datos { cava: string; mes: string; meses: { mes: string; botellas: number }[]; dolar: number | null; lineas: Linea[]; presupuesto: Presupuesto | null; opciones: Opciones }
+export interface Datos { cava: string; mes: string; meses: { mes: string; botellas: number }[]; dolar: number | null; lineas: Linea[]; presupuesto: Presupuesto | null; opciones: Opciones;
+  saldoDesde?: string; mesHoy?: string; mesHoyAR?: string; escaso?: { socios: number; cava: string } | null }
 interface VinoRef { ref: string; vino: string; bodega: string; cepa: string; region: string; vivinos?: Record<string, number> }
 // el Vivino que se copia: el de la misma añada; si no está, el de la añada más nueva que tenga; si no hay, vacío (como addLinea)
 const vivinoSugerido = (viv: Record<string, number> | undefined, anada: string) => {
@@ -164,7 +165,7 @@ export default function AdminCompras({ cavaId, datos: d, onDatos }: { cavaId: st
           <tbody>
             {ls.map(l => (
               <tr key={l.id} className={alerta(l) ? 'alerta' : ''} data-linea={l.id}>
-                <td className="v"><span className="ac-fijo">{l.vino}</span><MsgErr l={l} /></td>
+                <td className="v"><span className="ac-fijo">{l.vino}</span><RenglonEscaso l={l} d={d} onDatos={setD} /><MsgErr l={l} /></td>
                 <td className="a"><span className="ac-fijo">{l.anada ?? ''}</span></td>
                 <td className="n c1">{celdas(l).cant}</td>
                 <td className="n c2">{celdas(l).costo}</td>
@@ -185,6 +186,7 @@ export default function AdminCompras({ cavaId, datos: d, onDatos }: { cavaId: st
           {ls.map(l => (
             <div key={l.id} className={'ac-lin' + (alerta(l) ? ' alerta' : '')} data-linea={l.id}>
               <div className="r1"><b>{l.vino}{l.anada ? ` · ${l.anada}` : ''}</b><Estado l={l} /><Tacho l={l} /></div>
+              <RenglonEscaso l={l} d={d} onDatos={setD} />
               <div className="ac-grid">
                 <label><span>Cant.</span>{celdas(l).cant}</label>
                 <label><span>Costo c/u</span>{celdas(l).costo}</label>
@@ -213,6 +215,44 @@ export default function AdminCompras({ cavaId, datos: d, onDatos }: { cavaId: st
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+// ── el mail de vino súper escaso (4,7 o más en Vivino), debajo del nombre del vino: si ya salió o si está pendiente, con la prueba y
+// "Mandar ahora" (que pide confirmar en la misma fila). Sólo para los vinos dentro de la ventana del mail (el mes en curso o el anterior).
+const VIVINO_ESCASO = 4.7;
+const mesAnt = (ym: string) => { const [y, m] = ym.split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; };
+function RenglonEscaso({ l, d, onDatos }: { l: Linea; d: Datos; onDatos: (d: Datos) => void }) {
+  const [paso, setPaso] = useState<'' | 'confirmar' | 'mandando' | 'probando'>('');
+  const [msg, setMsg] = useState('');
+  const hoy = d.mesHoyAR ?? '';
+  if (!d.escaso || !hoy || !(l.vivino != null && l.vivino >= VIVINO_ESCASO - 1e-9) || (d.mes !== hoy && d.mes !== mesAnt(hoy))) return null;
+  const n = d.escaso.socios;
+  const prueba = async () => {
+    setPaso('probando'); setMsg('');
+    try { await pedirC('escasos', { cava: d.cava, prueba: 1 }); setMsg('Prueba mandada a tu mail.'); } catch (e) { setMsg(e instanceof Error ? e.message : 'No se pudo mandar.'); }
+    setPaso('');
+  };
+  const mandar = async () => {
+    setPaso('mandando'); setMsg('');
+    try {
+      const r = await pedirC<{ cavas: { mails: number; error?: string }[] }>('escasos', { cava: d.cava });
+      const c = r.cavas[0];
+      setMsg(c?.error ?? (c ? `Mandado a ${c.mails} ${c.mails === 1 ? 'socio' : 'socios'}.` : 'No había nada pendiente.'));
+      onDatos(await pedirC<Datos>('comprasMes', undefined, `&cava=${encodeURIComponent(d.cava)}&mes=${d.mes}`));
+    } catch (e) { setMsg(e instanceof Error ? e.message : 'No se pudo mandar.'); }
+    setPaso('');
+  };
+  const fecha = l.mailEscaso ? `${l.mailEscaso.slice(8, 10)}/${l.mailEscaso.slice(5, 7)}` : '';
+  return (
+    <div className="ac-esc" data-escaso={l.mailEscaso ? 'mandado' : 'pendiente'}>
+      {paso === 'confirmar'
+        ? <span>¿Mandar a los {n} socios de {d.escaso.cava}? <button type="button" className="ac-esc-l" data-escaso-si onClick={mandar}>Sí</button> · <button type="button" className="ac-esc-l" onClick={() => setPaso('')}>No</button></span>
+        : <span>Mail a los socios: {l.mailEscaso ? `mandado el ${fecha}` : 'pendiente (sale solo a las 11)'}
+          {' · '}<button type="button" className="ac-esc-l" data-escaso-prueba disabled={!!paso} onClick={prueba}>{paso === 'probando' ? 'Mandando…' : 'Mandarme una prueba'}</button>
+          {!l.mailEscaso && <>{' · '}<button type="button" className="ac-esc-l" data-escaso-mandar disabled={!!paso} onClick={() => setPaso('confirmar')}>{paso === 'mandando' ? 'Mandando…' : 'Mandar ahora'}</button></>}</span>}
+      {msg && <span className="ac-esc-msg" role="status"> {msg}</span>}
     </div>
   );
 }

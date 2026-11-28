@@ -20,7 +20,7 @@ export const diaCorto = (f: string) => `${DIAS[aFecha(f).getUTCDay()]} ${Number(
 export const diaLargo = (f: string) => { const d = aFecha(f); const t = `${DIAS[d.getUTCDay()]} ${d.getUTCDate()} de ${MESES[d.getUTCMonth()]}`; return t.charAt(0).toUpperCase() + t.slice(1); };
 export const primerNombre = (n: string) => n.trim().split(/\s+/)[0] || '';
 
-const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+export const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
 // la cepa como se lee en la juntada: "Blend" en los cortes, "Blend blanco" si es blanco
 const cepaCorta = (c: string) => (/^blend( tinto)?$/i.test(c.trim()) ? 'Blend' : /^blend blanco$/i.test(c.trim()) ? 'Blend blanco' : c.trim());
 // "Bressia Conjuro Blend 2017 · va a tener 9 años" (la cepa no se repite si ya está en el nombre)
@@ -47,10 +47,10 @@ const textoCambio = (c: Campo, j: DatosMail) =>
     : c === 'sede' ? (j.sede ? `Nueva sede: ${j.sede}` : 'Sede a confirmar') : 'Cambiaron los vinos designados';
 
 // colores y letras del club (con fallback de sistema)
-const C = { crema: '#f2ead8', crema2: '#e9dfc7', bordo: '#A8384F', tinta: '#241318', gris: '#6a5d52', linea: '#d6c9ad', dorado: '#a9843c' };
-const SERIF = "Georgia,'Times New Roman',serif";
-const SANS = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
-function marco(cuerpo: string, previa: string) {
+export const C = { crema: '#f2ead8', crema2: '#e9dfc7', bordo: '#A8384F', tinta: '#241318', gris: '#6a5d52', linea: '#d6c9ad', dorado: '#a9843c' };
+export const SERIF = "Georgia,'Times New Roman',serif";
+export const SANS = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+export function marco(cuerpo: string, previa: string) {
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Club EDB</title></head>
 <body style="margin:0;padding:0;background:${C.crema2}">
 <div style="display:none;max-height:0;overflow:hidden">${esc(previa)}</div>
@@ -60,7 +60,7 @@ function marco(cuerpo: string, previa: string) {
 <tr><td style="padding:22px;font-family:${SANS};font-size:15px;line-height:1.5;color:${C.tinta}">${cuerpo}</td></tr>
 </table></td></tr></table></body></html>`;
 }
-const boton = (href: string, texto: string, lleno: boolean) =>
+export const boton = (href: string, texto: string, lleno: boolean) =>
   `<a href="${esc(href)}" style="display:block;padding:14px 10px;border-radius:10px;border:2px solid ${C.bordo};background:${lleno ? C.bordo : 'transparent'};color:${lleno ? '#ffffff' : C.bordo};font-family:${SANS};font-size:17px;font-weight:bold;text-align:center;text-decoration:none">${esc(texto)}</a>`;
 const marca = (txt: string, cambio: boolean) => (cambio ? `<span style="color:${C.bordo};font-weight:bold">${txt}</span>` : txt);
 
