@@ -3459,7 +3459,8 @@ export default function ClubCava() {
             <>
               {avisoC && !avCerrado(avisoC.clave) && avisoC.caso === 'escaso' && (
                 <AvisoEscaso a={avisoC}
-                  onBoton={botonC === 'Ver el vino' ? () => { avCerrar(avisoC.clave); abrirFichaCol(avisoC.vino as string, avisoC.anada as number); } : undefined}
+                  enCava={(vino, anada) => anada != null && rows.some(r => r.vino.toLowerCase() === vino.toLowerCase() && r.an === anada)}
+                  onAbrir={(vino, anada) => { avCerrar(avisoC.clave); abrirFichaCol(vino, anada as number); }}
                   onCerrar={() => avCerrar(avisoC.clave)} />
               )}
               {avisoC && !avCerrado(avisoC.clave) && avisoC.caso !== 'escaso' && (

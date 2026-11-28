@@ -3,9 +3,10 @@ const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', '
 const fmt = (n: number, d = 0) => new Intl.NumberFormat('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
 const mesAnterior = (ym: string) => { const [y, m] = ym.split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; };
 
-export interface EtiqCompra { vino: string; anada: number | null; botellas: number; vivino?: number | null }
+export interface EtiqCompra { vino: string; anada: number | null; botellas: number; vivino?: number | null; bodega?: string }
 export interface MesCompra { mes: string; botellas: number; etiquetas: EtiqCompra[] }
-export interface AvisoCompras { clave: string; caso: 'escaso' | 'anada' | 'vivino' | 'ingreso'; titulo: string; texto: string; vino?: string; anada?: number | null; vivino?: number }
+export interface AvisoCompras { clave: string; caso: 'escaso' | 'anada' | 'vivino' | 'ingreso'; titulo: string; texto: string; vino?: string; anada?: number | null; vivino?: number;
+  vinos?: (EtiqCompra & { vivino: number })[] }   // el vino súper escaso: todos, en orden (el cartel muestra un renglón por vino)
 
 // un vino súper escaso: 4,7 o más en Vivino
 export const VIVINO_ESCASO = 4.7;
@@ -38,7 +39,7 @@ export function avisoCompras(m: MesCompra | undefined, mesEnCurso: string, todos
   if (esc.length) {
     const e = esc[0], bot = esc.reduce((t, x) => t + x.botellas, 0);
     const texto = esc.length === 1 ? conBotellas(e) : esc.length === 2 ? `${conBotellas(e)} y ${conBotellas(esc[1])}` : `${conBotellas(e)} y ${fmt(esc.length - 1)} más`;
-    return { clave: `escaso|${esc.map(x => `${x.vino}|${x.anada ?? ''}`).sort().join(',')}`, caso: 'escaso', vino: e.vino, anada: e.anada, vivino: e.vivino,
+    return { clave: `escaso|${esc.map(x => `${x.vino}|${x.anada ?? ''}`).sort().join(',')}`, caso: 'escaso', vino: e.vino, anada: e.anada, vivino: e.vivino, vinos: esc,
       titulo: bot === 1 ? 'Tu cava acaba de recibir un vino súper escaso.' : `Tu cava acaba de recibir ${fmt(bot)} vinos súper escasos.`, texto };
   }
   if (!m || !mesEnCurso || (m.mes !== mesEnCurso && m.mes !== mesAnterior(mesEnCurso))) return null;

@@ -154,12 +154,32 @@
   .vi-gr .vi-gr-fila { gap: 10px; }
 }
 
-/* Compras · el cartel del vino súper escaso: la misma tarjeta (sin las dos mitades de Valor). El título y el vino debajo del número, con el
-   margen de .vi-big; el botón es un <button> con la forma del link de la invitación. */
-.av-escaso-txt { margin-top: 6px; }
-.av-escaso-txt h3 { margin: 0; }
-.av-escaso-txt p { margin: 0; }
-.club-root button.vi-gr-btn { width: 100%; border: 0; cursor: pointer; }
+/* Compras · el cartel del vino súper escaso: la misma tarjeta, sólo retocada dentro de .av-escaso.
+   Título como .bloque-t (Fraunces 17 px, 600) en crema; "Top 0,1 %" en el dorado del rótulo, al tamaño de la letra chica de la invitación;
+   un renglón por vino: el Vivino al tamaño de "Tu parte" (.vi-parte-n) en dorado con "VIVINO" como el rótulo, el vino como .vi-gr-t y la
+   bodega como .vi-gr-s; entre renglones, la línea de las dos mitades de la invitación. */
+.av-escaso .av-esc-t { margin: 6px 0 0; padding-right: 32px; font-family: "Fraunces", Georgia, serif; font-size: 17px; font-weight: 600; line-height: 1.2; color: #FFF8EC; }
+.av-escaso .av-esc-top { margin: 3px 0 0; font-size: 12px; line-height: 1.3; color: var(--brass); }
+.av-escaso .av-esc-vinos { padding-top: 4px; }
+.av-escaso .av-esc-v { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; padding: 10px 0; background: none; border: 0; font: inherit; color: inherit; text-align: left; }
+.av-escaso .av-esc-v + .av-esc-v { border-top: 1px solid rgba(169,132,60,.22); }
+.av-escaso button.av-esc-v { cursor: pointer; }
+.av-escaso .av-esc-n { flex: none; display: flex; flex-direction: column; align-items: center; min-width: 42px; }
+.av-escaso .av-esc-n b { font-family: "Fraunces", serif; font-size: 17px; line-height: 1; font-weight: 400; color: var(--brass); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.av-escaso .av-esc-n small { margin-top: 3px; color: var(--brass); }
+.av-escaso .av-esc-d { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.av-escaso .av-esc-d b { font-size: 14px; line-height: 1.3; font-weight: 600; color: #FFF8EC; overflow-wrap: break-word; }
+.av-escaso .av-esc-d small { font-size: 12px; line-height: 1.3; color: rgba(255,248,236,.78); }
+.av-escaso .av-esc-f { flex: none; font-size: 20px; line-height: 1; color: var(--brass); }
+.av-escaso .av-esc-mas { font-size: 12px; line-height: 1.3; color: rgba(255,248,236,.78); }
+/* en compu, dos columnas como la invitación en Valor: a la izquierda el rótulo, el título y "Top 0,1 %"; a la derecha los vinos */
+@media (min-width: 900px) {
+  .av-escaso { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .av-escaso .vi-gr-izq { padding: 16px; align-self: center; }
+  .av-escaso .av-esc-t { padding-right: 0; }
+  .av-escaso .av-esc-vinos { align-self: stretch; display: flex; flex-direction: column; justify-content: center; margin: 14px 0; padding: 0 44px 0 16px;
+    border-left: 1px solid rgba(169,132,60,.22); }
+}
 
 /* la leyenda de abajo a la derecha sólo existe en desktop */
 .tv.tv-informe .tv-ley-desk { display: none; }
