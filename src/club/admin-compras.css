@@ -75,7 +75,7 @@
 .ac-nueva-v b { display: block; font-size: 14px; font-weight: 600; }
 .ac-nueva-v small { font-size: 12px; color: #6a4a4f; }
 .ac-nueva-g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-@media (min-width: 640px) { .ac-nueva-g { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (min-width: 640px) { .ac-nueva-g { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 .ac-nueva-g label span { display: block; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #6a4a4f; padding-left: 6px; }
 .ac-nueva .ac-e { text-align: left; background: #fff; border-color: var(--line-strong); }
 .ac-nueva-acc { display: flex; justify-content: space-between; align-items: center; gap: 10px; }

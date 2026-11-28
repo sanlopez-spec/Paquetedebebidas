@@ -15,7 +15,7 @@ const T_CAMBIO = 'tbl22foumsLmMopOs', F_TC_MES = 'fldQqnVlVgkMedg35';
 export const B = {
   vino: FLD.bVino, cava: FLD.bCava, bodega: FLD.bBodega, anada: FLD.bAnada, cepa: FLD.bCepa, region: 'fldB48PO4izRD88LR', tipo: 'fldwvWtMUaBgKcsQP',
   formato: FLD.bFormato, cantidad: FLD.bComprada, fecha: FLD.bFecha, pagadoArs: 'fld7kmHUsYsQrMPxv', sugeridoArs: 'fldhhYrxkUpjTKEb9',
-  consumidas: 'fldD5WKffD2MD03z8', mesTc: 'fld8zKmDSDftsrf2K', tcValor: 'fldhi9rlfEJdnylCY', pagadoUsd: FLD.bPagadoUSD, sugeridoUsd: FLD.bSugeridoUSD,
+  consumidas: 'fldD5WKffD2MD03z8', vivino: 'fldWS6koVIWrXerQv', mailEscaso: 'fldjh8EXc4sIYKyd6', mesTc: 'fld8zKmDSDftsrf2K', tcValor: 'fldhi9rlfEJdnylCY', pagadoUsd: FLD.bPagadoUSD, sugeridoUsd: FLD.bSugeridoUSD,
   costoHist: 'fldJPYJKSz31wkRj5', sugeridoHist: 'fldFGPcRrjiciZyk7', origen: FLD.bOrigen, provincia: 'fld4xdlvVVkMasePd', linea: 'fldjrlB7S79dZzU00', icono: FLD.bIcono,
   enGuarda: FLD.bEnGuarda, valorEst: FLD.bValorUSD, gananciaEstiba: FLD.bGananciaEstiba,
 } as const;
@@ -160,16 +160,41 @@ export async function vinos(texto: unknown) {
   const q = norm(typeof texto === 'string' ? texto.slice(0, 80) : '');
   const palabras = q.split(' ').filter(Boolean);
   if (!palabras.length) return { vinos: [] };
-  const vistos = new Map<string, { ref: string; vino: string; bodega: string; cepa: string; region: string }>();
-  for (const b of await todasLasBotellas()) {
+  const todas = await todasLasBotellas();
+  const vistos = new Map<string, { ref: string; vino: string; bodega: string; cepa: string; region: string; vivinos: Record<string, number> }>();
+  for (const b of todas) {
     const vino = String(b.fields[B.vino] ?? '').trim(), bodega = txt(b.fields[B.bodega]);
     if (!vino) continue;
     const t = norm(`${vino} ${bodega}`);
     if (!palabras.every(p => t.includes(p))) continue;
     const k = `${norm(vino)}|${norm(bodega)}`;
-    if (!vistos.has(k)) vistos.set(k, { ref: b.id, vino, bodega, cepa: txt(b.fields[B.cepa]), region: txt(b.fields[B.region]) });
+    if (!vistos.has(k)) vistos.set(k, { ref: b.id, vino, bodega, cepa: txt(b.fields[B.cepa]), region: txt(b.fields[B.region]), vivinos: vivinosDe(todas, vino) });
   }
   return { vinos: [...vistos.values()].sort((a, z) => a.vino.localeCompare(z.vino, 'es')).slice(0, 20) };
+}
+
+// el Vivino de cada añada de un vino (mismo nombre), para copiarlo al agregarlo: añada → puntaje
+function vivinosDe(todas: any[], vino: string): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const b of todas) {
+    if (norm(String(b.fields[B.vino] ?? '')) !== norm(vino)) continue;
+    const v = num(b.fields[B.vivino]), a = num(b.fields[B.anada]);
+    if (v > 0 && a > 0 && !(String(a) in out)) out[String(a)] = v;
+  }
+  return out;
+}
+// lo que se copia: el de la misma añada; si no está, el de la añada más nueva que tenga; si no hay ninguno, vacío
+export function vivinoACopiar(vivinos: Record<string, number>, anada: number | null): number | null {
+  if (anada != null && vivinos[String(anada)] > 0) return vivinos[String(anada)];
+  const ks = Object.keys(vivinos).map(Number).sort((a, z) => z - a);
+  return ks.length ? vivinos[String(ks[0])] : null;
+}
+// "4,7" o "4.7", de 1 a 5, con un decimal; vacío = sin Vivino
+function leerVivino(v: unknown): number | null {
+  if (v === null || v === undefined || String(v).trim() === '') return null;
+  const n = Number(String(v).trim().replace(',', '.'));
+  if (!Number.isFinite(n) || n < 1 || n > 5) throw new Mal('Vivino: un número de 1 a 5 (por ejemplo 4,7).');
+  return Math.round(n * 10) / 10;
 }
 
 const COPIA = [B.bodega, B.cepa, B.region, B.provincia, B.tipo, B.formato, B.linea] as const;
@@ -191,6 +216,9 @@ export async function addLinea(d: any) {
     fields[B.vino] = String(f.fields[B.vino] ?? '').trim();   // el nombre se copia exacto, nunca se escribe
     for (const c of COPIA) { const v = txt(f.fields[c]); if (v) fields[c] = v; }
     if (f.fields[B.icono]) fields[B.icono] = true;
+    // el Vivino: el que se escribió en la fila; si no vino, el del mismo vino (misma añada o la más nueva)
+    const viv = 'vivino' in d ? leerVivino(d.vivino) : vivinoACopiar(vivinosDe(todas, String(f.fields[B.vino] ?? '')), anada);
+    if (viv != null) fields[B.vivino] = viv;
   } else {
     const n = d.nuevo ?? {};
     const vino = txtMax(n.vino, 120);
@@ -210,6 +238,7 @@ export async function addLinea(d: any) {
     elegir('cepa', B.cepa, 'la cepa', true); elegir('region', B.region, 'la región', true); elegir('provincia', B.provincia, 'la provincia', true);
     elegir('tipo', B.tipo, 'el tipo', true); elegir('formato', B.formato, 'el formato', false);
     const linea = txtMax(n.linea, 120); if (linea) fields[B.linea] = linea;
+    const viv = leerVivino(d.vivino ?? n.vivino); if (viv != null) fields[B.vivino] = viv;
   }
   const tc = await tipoDeCambio(mes);
   Object.assign(fields, {

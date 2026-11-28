@@ -10,7 +10,14 @@ interface Linea { id: string; vino: string; anada: number | null; bodega: string
 interface Opciones { cepa: string[]; region: string[]; provincia: string[]; tipo: string[]; formato: string[] }
 export interface Presupuesto { mes: string; botellas: number; cuota: number; asignado: number; saldoAnterior: number | null; disponible: number; queda: number; arrastre: boolean; dolar: number | null }
 export interface Datos { cava: string; mes: string; meses: { mes: string; botellas: number }[]; dolar: number | null; lineas: Linea[]; presupuesto: Presupuesto | null; opciones: Opciones }
-interface VinoRef { ref: string; vino: string; bodega: string; cepa: string; region: string }
+interface VinoRef { ref: string; vino: string; bodega: string; cepa: string; region: string; vivinos?: Record<string, number> }
+// el Vivino que se copia: el de la misma añada; si no está, el de la añada más nueva que tenga; si no hay, vacío (como addLinea)
+const vivinoSugerido = (viv: Record<string, number> | undefined, anada: string) => {
+  if (!viv) return '';
+  const a = anada.trim(), ks = Object.keys(viv).map(Number).sort((x, z) => z - x);
+  const v = a && viv[a] > 0 ? viv[a] : ks.length ? viv[String(ks[0])] : null;
+  return v == null ? '' : String(v).replace('.', ',');
+};
 
 async function pedirC<T = any>(action: string, cuerpo?: object, query = ''): Promise<T> {
   const r = await fetch(`/api/admin-cavas?action=${action}${query}`, cuerpo
@@ -259,8 +266,10 @@ function useCostoDesc() {
 // ── la fila nueva de un vino elegido de la lista ──
 function FilaNueva({ v, mes, cava, onCancelar, onGuardado }: { v: VinoRef; mes: string; cava: string; onCancelar: () => void; onGuardado: (d: Datos) => void }) {
   const [anada, setAnada] = useState(''), [cant, setCant] = useState('1'), cd = useCostoDesc(), costo = cd.costo, sug = cd.sug;
+  const [viv, setViv] = useState<string | null>(null);   // null = sin tocar: el que se copiaría del mismo vino
+  const vivino = viv ?? vivinoSugerido(v.vivinos, anada);
   const { trabajando, error, enviar } = useEnvio(async () => {
-    onGuardado(await pedirC<Datos>('addLinea', { cava, mes, fuente: v.ref, anada: anada.trim() === '' ? null : Number(anada), cantidad: Number(cant), costo: leerMonto(costo), sugerido: leerMonto(sug) }));
+    onGuardado(await pedirC<Datos>('addLinea', { cava, mes, fuente: v.ref, anada: anada.trim() === '' ? null : Number(anada), cantidad: Number(cant), costo: leerMonto(costo), sugerido: leerMonto(sug), vivino: vivino.trim() }));
   });
   return (
     <form className="ac-nueva" data-adm="fila-nueva" onSubmit={enviar}>
@@ -271,6 +280,7 @@ function FilaNueva({ v, mes, cava, onCancelar, onGuardado }: { v: VinoRef; mes: 
         <label><span>Costo c/u</span><input className="ac-e campo" inputMode="decimal" placeholder="$" value={costo} onChange={e => cd.onCosto(e.target.value)} data-nueva="costo" /></label>
         <label><span>Sugerido c/u</span><input className="ac-e campo" inputMode="decimal" placeholder="$" value={sug} onChange={e => cd.onSug(e.target.value)} data-nueva="sugerido" /></label>
         <label><span>Desc. %</span><input className="ac-e campo" inputMode="decimal" placeholder="%" value={cd.desc} onChange={e => cd.onDesc(e.target.value)} data-nueva="desc" /></label>
+        <label><span>Vivino</span><input className="ac-e campo" inputMode="decimal" placeholder="4,5" value={vivino} onChange={e => setViv(e.target.value)} data-nueva="vivino" /></label>
       </div>
       <div className="ac-nueva-acc">
         <button type="button" className="ac-cancelar" onClick={onCancelar}>Cancelar</button>
@@ -284,7 +294,7 @@ function FilaNueva({ v, mes, cava, onCancelar, onGuardado }: { v: VinoRef; mes: 
 function HojaVinoNuevo({ mes, cava, opciones, sembrar, onCerrar, onUsar, onGuardado }: {
   mes: string; cava: string; opciones: Opciones; sembrar: string; onCerrar: () => void; onUsar: (v: VinoRef) => void; onGuardado: (d: Datos) => void;
 }) {
-  const [f, setF] = useState({ vino: sembrar, bodega: '', cepa: '', region: '', provincia: '', tipo: '', formato: opciones.formato.includes('750') ? '750' : '', linea: '', anada: '', cant: '1' });
+  const [f, setF] = useState({ vino: sembrar, bodega: '', cepa: '', region: '', provincia: '', tipo: '', formato: opciones.formato.includes('750') ? '750' : '', linea: '', anada: '', cant: '1', vivino: '' });
   const cd = useCostoDesc();
   const [parecido, setParecido] = useState<VinoRef | null>(null), [descartado, setDescartado] = useState<string[]>([]);
   const poner = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF(p => ({ ...p, [k]: e.target.value }));
@@ -297,7 +307,7 @@ function HojaVinoNuevo({ mes, cava, opciones, sembrar, onCerrar, onUsar, onGuard
       if (p) { setParecido(p); return; }
     }
     onGuardado(await pedirC<Datos>('addLinea', { cava, mes, nuevo: { vino: f.vino, bodega: f.bodega, cepa: f.cepa, region: f.region, provincia: f.provincia, tipo: f.tipo, formato: f.formato, linea: f.linea },
-      anada: f.anada.trim() === '' ? null : Number(f.anada), cantidad: Number(f.cant), costo: leerMonto(cd.costo), sugerido: leerMonto(cd.sug) }));
+      anada: f.anada.trim() === '' ? null : Number(f.anada), cantidad: Number(f.cant), costo: leerMonto(cd.costo), sugerido: leerMonto(cd.sug), vivino: f.vivino.trim() }));
   });
   const sel = (k: 'cepa' | 'region' | 'provincia' | 'tipo' | 'formato', rotulo: string) => (
     <Campo rotulo={rotulo}>
@@ -324,7 +334,7 @@ function HojaVinoNuevo({ mes, cava, opciones, sembrar, onCerrar, onUsar, onGuard
         <div className="jt-fila2">{sel('formato', 'Formato')}<Campo rotulo="Línea (opcional)"><input className="ses-input" value={f.linea} onChange={poner('linea')} autoComplete="off" /></Campo></div>
         <div className="jt-fila2"><Campo rotulo="Añada"><input className="ses-input" inputMode="numeric" value={f.anada} onChange={poner('anada')} /></Campo><Campo rotulo="Cantidad"><input className="ses-input" inputMode="numeric" value={f.cant} onChange={poner('cant')} /></Campo></div>
         <div className="jt-fila2"><Campo rotulo="Costo c/u ($)"><input className="ses-input" inputMode="decimal" value={cd.costo} onChange={e => cd.onCosto(e.target.value)} /></Campo><Campo rotulo="Sugerido c/u ($)"><input className="ses-input" inputMode="decimal" value={cd.sug} onChange={e => cd.onSug(e.target.value)} /></Campo></div>
-        <div className="jt-fila2"><Campo rotulo="Desc. %"><input className="ses-input" inputMode="decimal" value={cd.desc} onChange={e => cd.onDesc(e.target.value)} aria-label="Descuento" /></Campo><div /></div>
+        <div className="jt-fila2"><Campo rotulo="Desc. %"><input className="ses-input" inputMode="decimal" value={cd.desc} onChange={e => cd.onDesc(e.target.value)} aria-label="Descuento" /></Campo><Campo rotulo="Vivino (opcional)"><input className="ses-input" inputMode="decimal" placeholder="4,5" value={f.vivino} onChange={poner('vivino')} data-nueva="vivino" /></Campo></div>
         <Guardar trabajando={trabajando} error={error} texto="Crear vino y línea" />
       </form>
     </Hoja>
