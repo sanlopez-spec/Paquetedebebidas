@@ -154,6 +154,13 @@
   .vi-gr .vi-gr-fila { gap: 10px; }
 }
 
+/* Compras · el cartel del vino súper escaso: la misma tarjeta (sin las dos mitades de Valor). El título y el vino debajo del número, con el
+   margen de .vi-big; el botón es un <button> con la forma del link de la invitación. */
+.av-escaso-txt { margin-top: 6px; }
+.av-escaso-txt h3 { margin: 0; }
+.av-escaso-txt p { margin: 0; }
+.club-root button.vi-gr-btn { width: 100%; border: 0; cursor: pointer; }
+
 /* la leyenda de abajo a la derecha sólo existe en desktop */
 .tv.tv-informe .tv-ley-desk { display: none; }
 [data-vi="pantalla"] .bloque { container-type: inline-size; container-name: vi; }

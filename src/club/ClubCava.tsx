@@ -13,6 +13,7 @@ import { LineaDolar } from './Dinero';
 import Sommelier from './BannersSommelier';
 import AvisoSeccion, { useCerrados } from './AvisoSeccion';
 import { avisoCompras } from './avisos';
+import AvisoEscaso from './AvisoEscaso';
 import { monoCurves, moveTo, lineTo } from './curvas';
 import TarjetaValor from './TarjetaValor';
 import PantallaValor from './InformeValor';
@@ -3450,13 +3451,18 @@ export default function ClubCava() {
           const tieneCuota = montos.estado === 'listo' && montos.datos.informe.presupuestoMes != null;
           // el aviso de arriba: sólo socios logueados con los datos de la cava
           const avisoC = ses.sesion && !!ses.cavaId && apiEstado === 'listo' && montos.estado === 'listo'
-            ? avisoCompras(comprasMeses[0], montos.datos.informe.mesEnCurso) : null;
+            ? avisoCompras(comprasMeses[0], montos.datos.informe.mesEnCurso, comprasMeses) : null;
           const hayUltimo = !!ci && ci.ultimas.length > 0;
           const enCava = !!avisoC?.vino && avisoC.anada != null && rows.some(r => r.vino.toLowerCase() === avisoC.vino!.toLowerCase() && r.an === avisoC.anada);
           const botonC = !avisoC ? undefined : avisoC.caso !== 'ingreso' && enCava ? 'Ver el vino' : hayUltimo ? 'Ver cuáles' : undefined;
           return (
             <>
-              {avisoC && !avCerrado(avisoC.clave) && (
+              {avisoC && !avCerrado(avisoC.clave) && avisoC.caso === 'escaso' && (
+                <AvisoEscaso a={avisoC}
+                  onBoton={botonC === 'Ver el vino' ? () => { avCerrar(avisoC.clave); abrirFichaCol(avisoC.vino as string, avisoC.anada as number); } : undefined}
+                  onCerrar={() => avCerrar(avisoC.clave)} />
+              )}
+              {avisoC && !avCerrado(avisoC.clave) && avisoC.caso !== 'escaso' && (
                 <AvisoSeccion a={{ rotulo: 'COMPRAS DEL CLUB', titulo: avisoC.titulo, texto: avisoC.texto, boton: botonC, dato: 'compras' }}
                   onBoton={botonC ? () => {
                     avCerrar(avisoC.clave);
