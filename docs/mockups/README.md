@@ -9,3 +9,4 @@ Archivos:
 - `mockup-valor-orden.html`: sección Valor con el valor arriba, barras horizontales compactas y línea del plan.
 - `mockup-selector-flechas.html`: selector de flechas (texto a la izquierda, dos botones ‹ › a la derecha).
 - `mockup-admin-cuenta-corriente.html`: Panel Admin, ficha de la cava: tarjeta azul a todo el ancho con flechas y la cuenta del mes en pesos (Presupuesto · Saldo · Para comprar · Comprado · Pasa a / Queda), Cuotas en la cabecera de Socios y Configuración en la columna derecha.
+- `mockup-mail-vino-escaso.html`: mail a los socios cuando la cava recibe un vino con 4,7 o más en Vivino (versión con dos vinos). Usa el mismo marco que los mails de la juntada.
