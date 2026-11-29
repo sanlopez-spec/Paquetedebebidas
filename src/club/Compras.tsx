@@ -210,7 +210,7 @@ export function RegalosYAportes({ items, onCargar }: { items: ComprasInforme['re
   return (
     <div className="tpanel" data-cm="regalos">
       <h3>Regalos y aportes {items.length > 0 && <span>{botellas(total)}</span>}{onCargar && <button type="button" className="cm-link" data-cm="regalos-cargar" onClick={onCargar}>+ Cargar</button>}</h3>
-      {todos ? (
+      {!items.length ? null : todos ? (
         <div className="cm-lista" data-cm="regalos-lista">
           {items.map((e, i) => (
             <div key={i} className="cm-reg">
