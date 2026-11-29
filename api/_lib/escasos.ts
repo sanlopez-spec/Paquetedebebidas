@@ -5,7 +5,7 @@
 // pendientes juntos. Después de mandar se marca "Mail de vino escaso" con la fecha de hoy (Argentina); si Resend no pudo mandar ninguno de
 // esa cava, no se marca (sale al día siguiente). Como sólo manda lo pendiente y lo marca, llamarlo de más no repite nada.
 // La prueba manda el mail como saldría hoy (mandados o no) sólo al mail del Admin, con "PRUEBA · " en el asunto, y no marca nada.
-import { FLD, TBL, listar, mandarMails } from './sesion.js';
+import { FLD, TBL, listar, mandarMailsConIds } from './sesion.js';
 import { escribir } from './panel.js';
 import { destinatarios } from './destinatarios.js';
 import { armarMailEscaso, type VinoEscaso } from './mailEscaso.js';
@@ -38,7 +38,10 @@ export function sociosDeCava(cava: any, membresias: any[]): string[] {
   return ((cava?.fields[FLD.cUsuario] ?? []) as string[]).slice(0, 1);
 }
 
-export interface ResultadoCava { cava: string; nombre: string; vinos: number; botellas: number; socios: number; mails: number; marcadas: number; error?: string }
+export interface ResultadoCava { cava: string; nombre: string; vinos: number; botellas: number; socios: number; mails: number; marcadas: number; error?: string;
+  ids: string[];      // los id de Resend de los mails aceptados
+  para?: string[];    // sólo en la prueba: el mail del Admin (a quién fue)
+}
 
 export async function mandarEscasos(op: { cava?: string; prueba?: boolean; admin?: { email: string; nombre: string } | null }): Promise<{ hoy: string; cavas: ResultadoCava[] }> {
   const hoy = hoyAR(), mesHoy = hoy.slice(0, 7);
@@ -68,15 +71,16 @@ export async function mandarEscasos(op: { cava?: string; prueba?: boolean; admin
       else vinos.set(k, { vino, anada, bodega: txt(b.fields[FLD.bBodega]), region: txt(b.fields[F_ESC.region]), vivino: num(b.fields[F_ESC.vivino]), botellas: bot });
     }
     const lista = [...vinos.values()].filter(v => v.botellas > 0);
-    const r: ResultadoCava = { cava: cavaId, nombre, vinos: lista.length, botellas: lista.reduce((t, v) => t + v.botellas, 0), socios: 0, mails: 0, marcadas: 0 };
+    const r: ResultadoCava = { cava: cavaId, nombre, vinos: lista.length, botellas: lista.reduce((t, v) => t + v.botellas, 0), socios: 0, mails: 0, marcadas: 0, ids: [] };
     out.push(r);
     if (!lista.length) continue;
     const para = op.prueba ? (op.admin?.email ? [{ email: op.admin.email }] : []) : await destinatarios(sociosDeCava(cava, membresias));
     r.socios = para.length;
+    if (op.prueba) r.para = para.map(x => x.email);
     if (!para.length) continue;                                            // sin nadie con mail: no se marca
     const m = armarMailEscaso(nombre, lista, { app: APP(), prueba: op.prueba });
-    try { r.mails = await mandarMails(para.map(x => ({ para: x.email, ...m }))); }
-    catch (e) { r.error = 'No pudimos mandar el mail.'; console.error('[escasos] resend', cavaId, String(e).slice(0, 160)); continue; }
+    try { r.ids = await mandarMailsConIds(para.map(x => ({ para: x.email, ...m }))); r.mails = para.length; }
+    catch (e) { r.error = e instanceof Error ? e.message.slice(0, 200) : 'No pudimos mandar el mail.'; console.error('[escasos] resend', cavaId, String(e).slice(0, 300)); continue; }
     if (op.prueba) continue;                                               // la prueba no marca nada
     await escribir(TBL.botellas, 'PATCH', lineas.map(b => ({ id: b.id, fields: { [F_ESC.mail]: hoy } })));
     r.marcadas = lineas.length;

@@ -7,6 +7,7 @@
 // El token de escritura de Airtable sólo vive acá (servidor). api/cava.ts (público) no se toca.
 import { FLD, TBL, cavasDe, leerJson, sesionDe } from './_lib/sesion.js';
 import { mandarEscasos } from './_lib/escasos.js';
+import { estadoDominio, estadoMail } from './_lib/resendEstado.js';
 import { Mal, addLinea, comprasMes, deleteLinea, updateLinea, vinos } from './_lib/compras-admin.js';
 import { P, T_GUARDA, cargarBase, escribir, primerNombre, rotuloNumero, r2, type Base, type CavaPanel } from './_lib/panel.js';
 
@@ -235,6 +236,12 @@ export default async function handler(req: any, res: any) {
       if (action === 'detail') return res.status(200).json(await detalle(rec(String(req.query?.cava ?? ''), 'la cava')));
       if (action === 'comprasMes') return res.status(200).json(await comprasMes(rec(String(req.query?.cava ?? ''), 'la cava'), String(req.query?.mes ?? '') || undefined));
       if (action === 'vinos') return res.status(200).json(await vinos(String(req.query?.q ?? '')));
+      // el estado de un mail en Resend (la prueba del vino escaso) y si el dominio del remitente está verificado
+      if (action === 'escasosEstado') {
+        const id = String(req.query?.id ?? '');
+        const [mail, dominio] = await Promise.all([/^[A-Za-z0-9-]{8,80}$/.test(id) ? estadoMail(id) : Promise.resolve(null), estadoDominio()]);
+        return res.status(200).json({ mail, dominio });
+      }
       return res.status(400).json({ error: 'Acción desconocida.' });
     }
     const d = await leerJson(req);

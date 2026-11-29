@@ -248,17 +248,31 @@ export async function anotar(clave: string, tipo: string): Promise<void> {
 export const remitente = () => process.env.MAIL_FROM || 'Club EDB <acceso@edb.com.ar>';
 // Varios mails, uno por persona (nunca todos en copia), con el envío por lote de Resend (hasta 100 por pedido).
 export async function mandarMails(lista: { para: string; asunto: string; html: string; text: string }[]): Promise<number> {
+  await mandarMailsConIds(lista);
+  return lista.length;
+}
+// Lo mismo, pero devuelve el id que Resend le dio a cada mail (para preguntar después su estado). Si Resend responde error, se anota en el
+// log lo que respondió y se tira el error con su código y su mensaje (recortado).
+export async function mandarMailsConIds(lista: { para: string; asunto: string; html: string; text: string }[]): Promise<string[]> {
   const clave = process.env.RESEND_API_KEY;
   if (!clave) throw new Error('config: falta RESEND_API_KEY');
+  const ids: string[] = [];
   for (let i = 0; i < lista.length; i += 100) {
     const r = await fetch('https://api.resend.com/emails/batch', {
       method: 'POST',
       headers: { Authorization: `Bearer ${clave}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(lista.slice(i, i + 100).map(m => ({ from: remitente(), to: [m.para], subject: m.asunto, html: m.html, text: m.text }))),
     });
-    if (!r.ok) throw new Error(`Resend batch ${r.status}: ${(await r.text()).slice(0, 160)}`);
+    const cuerpo = await r.text();
+    if (!r.ok) {
+      console.error('[resend] batch', r.status, cuerpo.slice(0, 500));
+      let msg = cuerpo;
+      try { const j = JSON.parse(cuerpo); msg = j.message ?? j.error ?? cuerpo; } catch { /* no era JSON */ }
+      throw new Error(`Resend ${r.status}: ${String(msg).slice(0, 160)}`);
+    }
+    try { for (const d of (JSON.parse(cuerpo).data ?? [])) if (d?.id) ids.push(String(d.id)); } catch { /* sin ids */ }
   }
-  return lista.length;
+  return ids;
 }
 export async function mandarCodigo(email: string, codigo: string): Promise<void> {
   const clave = process.env.RESEND_API_KEY;

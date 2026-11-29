@@ -222,26 +222,46 @@ export default function AdminCompras({ cavaId, datos: d, onDatos }: { cavaId: st
 // ── el mail de vino súper escaso (4,7 o más en Vivino), debajo del nombre del vino: si ya salió o si está pendiente, con la prueba y
 // "Mandar ahora" (que pide confirmar en la misma fila). Sólo para los vinos dentro de la ventana del mail (el mes en curso o el anterior).
 const VIVINO_ESCASO = 4.7;
+interface ResultadoEscaso { vinos: number; mails: number; error?: string; ids?: string[]; para?: string[] }
+interface EstadoResend { mail: { estado: string | null; evento: string | null; error?: string } | null; dominio: { dominio: string; verificado: boolean | null; pendientes: string[]; error?: string } | null }
 const mesAnt = (ym: string) => { const [y, m] = ym.split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; };
 function RenglonEscaso({ l, d, onDatos }: { l: Linea; d: Datos; onDatos: (d: Datos) => void }) {
   const [paso, setPaso] = useState<'' | 'confirmar' | 'mandando' | 'probando'>('');
-  const [msg, setMsg] = useState('');
+  const [msg, setMsg] = useState<{ t: string; mal: boolean } | null>(null);
+  // la prueba: el id que le dio Resend y lo que se sabe de ese mail y del dominio (se pregunta a los 10 s; tocar el estado vuelve a preguntar)
+  const [mailId, setMailId] = useState<string | null>(null);
+  const [estado, setEstado] = useState<EstadoResend | null>(null);
+  const consultar = (id: string) => { setEstado(null); pedirC<EstadoResend>('escasosEstado', undefined, `&id=${encodeURIComponent(id)}`).then(setEstado).catch(e => setEstado({ mail: { estado: null, evento: null, error: e instanceof Error ? e.message : 'No se pudo consultar.' }, dominio: null })); };
+  useEffect(() => {
+    if (!mailId) return;
+    const t = setTimeout(() => consultar(mailId), 10000);
+    return () => clearTimeout(t);
+  }, [mailId]);
   const hoy = d.mesHoyAR ?? '';
   if (!d.escaso || !hoy || !(l.vivino != null && l.vivino >= VIVINO_ESCASO - 1e-9) || (d.mes !== hoy && d.mes !== mesAnt(hoy))) return null;
   const n = d.escaso.socios;
+  // lo que pasó de verdad, según lo que devolvió la acción (nunca un "listo" si Resend dio error o si no había nada para mandar)
   const prueba = async () => {
-    setPaso('probando'); setMsg('');
-    try { await pedirC('escasos', { cava: d.cava, prueba: 1 }); setMsg('Prueba mandada a tu mail.'); } catch (e) { setMsg(e instanceof Error ? e.message : 'No se pudo mandar.'); }
+    setPaso('probando'); setMsg(null); setMailId(null); setEstado(null);
+    try {
+      const c = (await pedirC<{ cavas: ResultadoEscaso[] }>('escasos', { cava: d.cava, prueba: 1 })).cavas[0];
+      if (!c || !c.vinos) setMsg({ t: 'No hay vinos de 4,7 para mandar en esta cava.', mal: true });
+      else if (c.error) setMsg({ t: c.error, mal: true });
+      else if (!c.mails) setMsg({ t: 'No se mandó: tu usuario no tiene mail.', mal: true });
+      else { setMsg({ t: `Prueba aceptada por el servidor de mails para ${(c.para ?? []).join(', ')}.`, mal: false }); if (c.ids?.[0]) setMailId(c.ids[0]); }
+    } catch (e) { setMsg({ t: e instanceof Error ? e.message : 'No se pudo mandar.', mal: true }); }
     setPaso('');
   };
   const mandar = async () => {
     setPaso('mandando'); setMsg('');
     try {
-      const r = await pedirC<{ cavas: { mails: number; error?: string }[] }>('escasos', { cava: d.cava });
-      const c = r.cavas[0];
-      setMsg(c?.error ?? (c ? `Mandado a ${c.mails} ${c.mails === 1 ? 'socio' : 'socios'}.` : 'No había nada pendiente.'));
+      const c = (await pedirC<{ cavas: ResultadoEscaso[] }>('escasos', { cava: d.cava })).cavas[0];
+      if (!c || !c.vinos) setMsg({ t: 'No hay vinos de 4,7 para mandar en esta cava.', mal: true });
+      else if (c.error) setMsg({ t: c.error, mal: true });
+      else if (!c.mails) setMsg({ t: 'No se mandó: ningún socio de la cava tiene mail.', mal: true });
+      else setMsg({ t: `Mandado a ${c.mails} ${c.mails === 1 ? 'socio' : 'socios'}.`, mal: false });
       onDatos(await pedirC<Datos>('comprasMes', undefined, `&cava=${encodeURIComponent(d.cava)}&mes=${d.mes}`));
-    } catch (e) { setMsg(e instanceof Error ? e.message : 'No se pudo mandar.'); }
+    } catch (e) { setMsg({ t: e instanceof Error ? e.message : 'No se pudo mandar.', mal: true }); }
     setPaso('');
   };
   const fecha = l.mailEscaso ? `${l.mailEscaso.slice(8, 10)}/${l.mailEscaso.slice(5, 7)}` : '';
@@ -252,7 +272,14 @@ function RenglonEscaso({ l, d, onDatos }: { l: Linea; d: Datos; onDatos: (d: Dat
         : <span>Mail a los socios: {l.mailEscaso ? `mandado el ${fecha}` : 'pendiente (sale solo a las 11)'}
           {' · '}<button type="button" className="ac-esc-l" data-escaso-prueba disabled={!!paso} onClick={prueba}>{paso === 'probando' ? 'Mandando…' : 'Mandarme una prueba'}</button>
           {!l.mailEscaso && <>{' · '}<button type="button" className="ac-esc-l" data-escaso-mandar disabled={!!paso} onClick={() => setPaso('confirmar')}>{paso === 'mandando' ? 'Mandando…' : 'Mandar ahora'}</button></>}</span>}
-      {msg && <span className="ac-esc-msg" role="status"> {msg}</span>}
+      {msg && <span className={'ac-esc-msg' + (msg.mal ? ' mal' : '')} role="status" data-escaso-msg> {msg.t}</span>}
+      {mailId && <div className="ac-esc-estado" data-escaso-estado>
+        {!estado ? 'Estado del mail: consultando en unos segundos…'
+          : <button type="button" className="ac-esc-l" title="Volver a consultar" onClick={() => consultar(mailId)}>{estado.mail?.estado ? `Estado del mail: ${estado.mail.estado}` : estado.mail?.error ?? 'Estado del mail: sin datos'}</button>}
+        {estado?.dominio && <div data-escaso-dominio>{estado.dominio.error && estado.dominio.verificado === null ? estado.dominio.error
+          : estado.dominio.verificado ? `Dominio ${estado.dominio.dominio}: verificado`
+          : `Dominio ${estado.dominio.dominio}: falta verificar (SPF/DKIM)${estado.dominio.pendientes.length ? ` · pendientes: ${estado.dominio.pendientes.join(', ')}` : estado.dominio.error ? ` · ${estado.dominio.error}` : ''}`}</div>}
+      </div>}
     </div>
   );
 }
