@@ -37,7 +37,7 @@ export interface Guia {
 export interface EstadoJuntadas {
   yo: string; esAdmin?: boolean; individual: boolean; puedeArmar: boolean; esDueno: boolean; hoy: string; totalSocios: number; soySocio: boolean;
   socios: { id: string; nombre: string }[];
-  guarda: { id: string; vino: string; anada: number | null; bodega: string; cepa: string; enGuarda: number }[];
+  guarda: { id: string; vino: string; anada: number | null; bodega: string; cepa: string; enGuarda: number; posiciones?: string[] }[];
   juntadas: JuntadaPriv[]; individuales: ConsumoPriv[];
   puntajes: Record<string, PuntajePriv>; guia: Guia; partes: { clave: string; max: number }[];
 }
@@ -497,10 +497,16 @@ export function HojaAbrir({ cavaId, e, onCerrar, onAbierta, inicial }: {
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
   const b = elegida ? e.guarda.find(x => x.id === elegida) : null;
+  // con varias posiciones, de cuál sale (con una sola o ninguna, no se pregunta)
+  const [pos, setPos] = useState('');
+  const varias = (b?.posiciones?.length ?? 0) > 1;
   async function confirmar() {
     if (!b) return;
+    if (varias && !pos) { setError('¿De qué lugar la sacaste? Elegí una.'); return; }
     setGuardando(true); setError('');
-    const r = await pedir('abrir', { cava: cavaId, botella: b.id });
+    let r: any;
+    try { r = await pedir('abrir', { cava: cavaId, botella: b.id, ...(varias ? { posicion: pos } : {}) }); }
+    catch { r = { ok: false, error: 'No pudimos registrar la botella: revisá la conexión.' }; }
     setGuardando(false);
     if (!r.ok) { setError(r.error ?? 'No pudimos registrar la botella.'); return; }
     onAbierta(r.consumo);
@@ -511,9 +517,22 @@ export function HojaAbrir({ cavaId, e, onCerrar, onAbierta, inicial }: {
         {b ? (
           <>
             <p className="jt-conf">¿Abrís <b>{vinoTxt(b)}</b>? Baja de la guarda.</p>
+            {varias && (
+              <>
+                <div className="ses-lbl">¿De qué lugar la sacaste?</div>
+                <div className="jt-asis" data-jt="posiciones">
+                  {b.posiciones!.map(p => (
+                    <label key={p} className="jt-check">
+                      <input type="radio" name="jt-pos" value={p} checked={pos === p} onChange={() => { setPos(p); setError(''); }} />
+                      <span>{p}</span>
+                    </label>
+                  ))}
+                </div>
+              </>
+            )}
             {error && <p className="ses-error" role="alert">{error}</p>}
             <button type="button" className="ses-principal" disabled={guardando} onClick={confirmar}>{guardando ? 'Guardando…' : 'Sí, la abrí'}</button>
-            <button type="button" className="ses-link" onClick={() => setElegida(null)}>Elegir otra</button>
+            <button type="button" className="ses-link" onClick={() => { setElegida(null); setPos(''); }}>Elegir otra</button>
           </>
         ) : <Buscador guarda={e.guarda} usadas={new Map()} onElegir={setElegida} />}
       </div>

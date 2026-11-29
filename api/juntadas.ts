@@ -42,7 +42,7 @@ const esProgramada = (j: any) => s1(j?.fields?.[FJ.estado]) === 'Programada';
 const HORA = /^([01]?\d|2[0-3]):[0-5]\d$/;
 const FC = {
   botella: 'fldxtM9Sk5kjFthch', usuario: 'fldmQ1NU9iS7blDBF', cantidad: 'fldst9TObn0RlTmZQ', fecha: 'fld9C1dM0eAorQ2VG', juntada: 'fldCOhmlxHcAIY3RB',
-  orden: 'fldibhsgKPsEyW8Bl', vino: 'fldU4IKr05dBVw2es', anada: 'fldwLeledoDNJX5e0', cepa: 'fld8cwEdALO83hD42', tipo: 'fld263m2dOlHBUCNf', bodega: 'fldal6zQKDoh2O9C3',
+  orden: 'fldibhsgKPsEyW8Bl', notas: 'fld48L6YvyvVt67EW', vino: 'fldU4IKr05dBVw2es', anada: 'fldwLeledoDNJX5e0', cepa: 'fld8cwEdALO83hD42', tipo: 'fld263m2dOlHBUCNf', bodega: 'fldal6zQKDoh2O9C3',
 } as const;
 const FP = {
   usuario: 'fldW9Zahv0F4Xgy5v', botella: 'fld3UwETLKEXE36u7', consumo: 'fldTcPESTd8mreoGm', fecha: 'fldKXKnI41FiNjU3q', notas: 'fldws01W7Nmi5W8aP',
@@ -138,7 +138,7 @@ async function juntadasDe(cavaId: string) {
   return js.filter(j => ((j.fields[FJ.cava] ?? []) as string[]).includes(cavaId));
 }
 async function botellasDe(cavaId: string) {
-  const bs = await listar(TBL.botellas, [FLD.bVino, FLD.bAnada, FLD.bCava, FLD.bEnGuarda, FLD.bBodega, FLD.bCepa, B_VIVINO, B_TIPO]);
+  const bs = await listar(TBL.botellas, [FLD.bVino, FLD.bAnada, FLD.bCava, FLD.bEnGuarda, FLD.bBodega, FLD.bCepa, B_VIVINO, B_TIPO, FLD.bPosicion]);
   return bs.filter(b => ((b.fields[FLD.bCava] ?? []) as string[]).includes(cavaId));
 }
 
@@ -288,7 +288,7 @@ async function estado(u: Usuario, cavaId: string) {
   const guarda = cx.puedeArmar || cx.esDueno
     ? botellas.filter(b => (n1(b.fields[FLD.bEnGuarda]) ?? 0) > 0).map(b => ({
       id: b.id, vino: s1(b.fields[FLD.bVino]), anada: n1(b.fields[FLD.bAnada]) || null, bodega: s1(b.fields[FLD.bBodega]),
-      cepa: s1(b.fields[FLD.bCepa]), enGuarda: n1(b.fields[FLD.bEnGuarda]) ?? 0,
+      cepa: s1(b.fields[FLD.bCepa]), enGuarda: n1(b.fields[FLD.bEnGuarda]) ?? 0, posiciones: posicionesDe(b.fields[FLD.bPosicion]),
     })).sort((a, b) => a.vino.localeCompare(b.vino, 'es') || (b.anada ?? 0) - (a.anada ?? 0))
     : [];
   return {
@@ -511,20 +511,35 @@ async function portada(u: Usuario, b: any) {
 }
 
 // ── cava individual: abrir y deshacer ──
+// "Posición en cava" es un texto; si las botellas de la fila están en lugares distintos, van juntos: "E1, K4", "F2, F3, U2" u "O3 y O4"
+export const posicionesDe = (v: unknown): string[] => String(Array.isArray(v) ? v[0] ?? '' : v ?? '').split(/\s*,\s*|\s*;\s*|\s+y\s+/).map(x => x.trim()).filter(Boolean);
+// de dónde salió la botella: queda anotado en las Notas del consumo, así "Deshacer" la devuelve a su lugar
+const SALIO = 'Salió de: ';
 async function abrir(u: Usuario, b: any) {
   const cx = await contexto(u, String(b.cava ?? ''));
   if (!cx.individual || !cx.esDueno) throw new Rechazo(403, 'Sólo el dueño de una cava personal puede abrir botellas acá.');
   const bt = (await botellasDe(cx.cavaId)).find(x => x.id === String(b.botella ?? ''));
   if (!bt || (n1(bt.fields[FLD.bEnGuarda]) ?? 0) <= 0) throw new Rechazo(400, 'Esa botella no está en guarda.');
-  const [c] = await crear(T.consumos, [{ [FC.botella]: [bt.id], [FC.usuario]: [u.id], [FC.cantidad]: 1, [FC.fecha]: hoyAR() }]);
+  // con varias posiciones, de cuál sale: se saca del texto y quedan las otras
+  const pos = posicionesDe(bt.fields[FLD.bPosicion]);
+  let salio = '';
+  if (pos.length > 1) {
+    salio = String(b.posicion ?? '').trim();
+    if (!pos.includes(salio)) throw new Rechazo(400, '¿De qué lugar la sacaste? Elegí una de las posiciones.');
+  }
+  const [c] = await crear(T.consumos, [{ [FC.botella]: [bt.id], [FC.usuario]: [u.id], [FC.cantidad]: 1, [FC.fecha]: hoyAR(), ...(salio ? { [FC.notas]: SALIO + salio } : {}) }]);
+  if (salio) {
+    const quedan = [...pos]; quedan.splice(quedan.indexOf(salio), 1);
+    await cambiar(TBL.botellas, [{ id: bt.id, fields: { [FLD.bPosicion]: quedan.join(', ') } }]);
+  }
   return { ok: true, consumo: c.id };
 }
 async function deshacer(u: Usuario, b: any) {
   const id = String(b.consumo ?? '');
   if (!ID.test(id)) throw new Rechazo(400, 'Falta el consumo.');
-  const c = (await listar(T.consumos, [FC.usuario, FC.botella, FC.fecha], `RECORD_ID()='${id}'`))[0];
+  const c = (await listar(T.consumos, [FC.usuario, FC.botella, FC.fecha, FC.notas], `RECORD_ID()='${id}'`))[0];
   if (!c) throw new Rechazo(404, 'No encontramos esa apertura.');
-  const bt = (await listar(TBL.botellas, [FLD.bCava], `RECORD_ID()='${s1(c.fields[FC.botella])}'`))[0];
+  const bt = (await listar(TBL.botellas, [FLD.bCava, FLD.bPosicion], `RECORD_ID()='${s1(c.fields[FC.botella])}'`))[0];
   const cx = await contexto(u, s1(bt?.fields[FLD.bCava]));
   const mio = cx.esDueno || s1(c.fields[FC.usuario]) === u.id;
   const recien = mio && cx.individual && Date.now() - new Date(c.createdTime).getTime() <= SEG_DESHACER * 1000;
@@ -534,6 +549,12 @@ async function deshacer(u: Usuario, b: any) {
   if (votos.length && !b.conPuntaje) throw new Rechazo(409, 'Esa botella ya tiene puntaje.');
   if (votos.length) await borrar(T.puntajes, votos.map(v => v.id));
   await borrar(T.consumos, [id]);
+  // la posición de donde salió vuelve a la botella
+  const salio = (String(c.fields[FC.notas] ?? '').match(new RegExp(`^${SALIO}(.+)$`, 'm')) ?? [])[1]?.trim();
+  if (salio && bt) {
+    const pos = posicionesDe(bt.fields[FLD.bPosicion]);
+    if (!pos.includes(salio)) await cambiar(TBL.botellas, [{ id: bt.id, fields: { [FLD.bPosicion]: [...pos, salio].join(', ') } }]);
+  }
   return { ok: true };
 }
 
