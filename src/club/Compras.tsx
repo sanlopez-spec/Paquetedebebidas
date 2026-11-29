@@ -31,12 +31,12 @@ export function progresoMes(c: ComprasMes) {
 
 // "$X de $Y" y la barra: la misma en la sección Compras y en el Inicio.
 // dispTexto: el "de $Y" ya armado (la tarjeta del mes lo pasa cuando el mes trae saldo del anterior, con cada parte a su dólar)
-export function BarraAsignado({ c, formato, dispTexto }: { c: ComprasMes; formato?: (pesos: number) => string; dispTexto?: string }) {
+export function BarraAsignado({ c, formato, dispTexto, soloBarra = false }: { c: ComprasMes; formato?: (pesos: number) => string; dispTexto?: string; soloBarra?: boolean }) {
   const fmt = formato ?? pesosCentena;   // los montos de ComprasMes ya son pesos (cuenta corriente): a la centena
   const { disp, pasado, pct, dorado } = progresoMes(c);
   return (
     <>
-      <div className="cm-num"><b>{fmt(c.asignado)}</b><span>de {dispTexto ?? fmt(disp)}</span></div>
+      {!soloBarra && <div className="cm-num"><b>{fmt(c.asignado)}</b><span>de {dispTexto ?? fmt(disp)}</span></div>}
       <div className="cm-barra" data-cm="barra" data-pct={Math.round(pasado ? 100 : pct)}>
         <i style={{ width: `${dorado}%` }} />
         {pasado && <i className="exc" style={{ width: `${100 - dorado}%` }} />}
@@ -72,15 +72,16 @@ export function estadoMes(c: ComprasMes, esActual: boolean, fmt: (usd: number) =
 // redondea a la centena: comprado y el presupuesto a la centena, y el "de $Y" = presupuesto + el saldo que trae, donde ese saldo es el
 // "queda" del mes anterior tal como se leyó allá (el mismo $X). Así cada tarjeta cierra con lo que muestra: queda = de $Y − comprado,
 // y el "Sobró / Se pasó $X" de un mes es exactamente el "incluye ±$X" del siguiente.
-function pesosVistos(meses: ComprasMes[]): { asignado: number; disp: number; queda: number; saldo: number | null }[] {
+function pesosVistos(meses: ComprasMes[]): { presupuesto: number; inicial: number | null; asignado: number; disp: number; queda: number; saldo: number | null }[] {
   let quedaAnt: number | null = null;
   return meses.map(c => {
     const saldo = c.saldoAnterior !== null ? (quedaAnt ?? aCentena(c.saldoAnterior)) : null;
-    const asignado = aCentena(c.asignado);
-    const disp = saldo !== null ? aCentena(c.disponible - c.saldoAnterior!) + saldo : aCentena(c.disponible);
+    const asignado = aCentena(c.asignado), presupuesto = aCentena(c.cuota);
+    const inicial = c.saldoInicial != null ? aCentena(c.saldoInicial) : null;
+    const disp = saldo !== null ? presupuesto + saldo : inicial !== null ? presupuesto + inicial : aCentena(c.disponible);
     const queda = disp - asignado;
     quedaAnt = queda;
-    return { asignado, disp, queda, saldo };
+    return { presupuesto, inicial, asignado, disp, queda, saldo };
   });
 }
 
@@ -96,12 +97,18 @@ export function TarjetaMeses({ meses }: { meses: ComprasMes[] }) {
   // la cuenta corriente ya viene en pesos: la tarjeta va siempre en pesos (aunque el botón $ / USD de Valor esté en USD) y cierra con lo que
   // muestra: "de $Y" − comprado = "Sobró/Se pasó $X", y ese mismo $X es el "incluye" del mes siguiente (pesosVistos)
   const v = pesosVistos(meses)[i];
-  const dispTexto = formatPesos(v.disp);
-  const { pie, sinCompras } = estadoMes(c, esActual, pesosCentena, v);
+  const { sinCompras } = estadoMes(c, esActual, pesosCentena, v);
+  // la cuenta del mes en celdas, como la tarjeta azul del Panel Admin (a la centena): Presupuesto · Saldo de {mes} o Saldo inicial ·
+  // Para comprar · Comprado · N % · Pasa a {mes} o Queda. Antes de "Saldo desde", sólo Comprado.
+  const conSigno = (n: number) => (n > 0 ? '+' + formatPesos(n) : formatPesos(n));
+  const pct = c.disponible > 0 ? Math.round((c.asignado / c.disponible) * 100) : null;
+  const arranque = meses.find(m => m.arrastre)?.mes;
+  const celda = (rot: string, monto: string, neg: boolean, tot = false, dato?: string) =>
+    <div className={'cc-t' + (tot ? ' tot' : '')} data-cc={dato}><span>{rot}</span><b className={neg ? 'neg' : undefined}>{monto}</b></div>;
   const rotulo = `${esActual ? 'ESTE MES · ' : ''}${mes.toUpperCase()} ${c.mes.slice(0, 4)}${c.botellas > 0 ? ` · ${c.botellas} ${c.botellas === 1 ? 'BOTELLA' : 'BOTELLAS'}` : ''}`;
   return (
     <>
-    <div className="cm" data-cm="mes" data-mes={c.mes} data-estado={!esActual ? (c.queda >= 0 ? 'sobro' : 'paso') : sinCompras ? 'eligiendo' : 'medias'}>
+    <div className="cm cm-cc" data-cm="mes" data-mes={c.mes} data-estado={!esActual ? (c.queda >= 0 ? 'sobro' : 'paso') : sinCompras ? 'eligiendo' : 'medias'}>
       <SelectorFlechas variante="rotulo" tono="oscuro" rotulo={rotulo} data={{ rotulo: 'rot', prev: 'prev', next: 'next' }}
         onPrev={() => ir(-1)} onNext={() => ir(1)} sinPrev={i === 0} sinNext={esActual} etiquetaPrev="Mes anterior" etiquetaNext="Mes siguiente"
         onTouchStart={e => { toque.current = e.touches[0].clientX; }}
@@ -110,10 +117,24 @@ export function TarjetaMeses({ meses }: { meses: ComprasMes[] }) {
           const dx = e.changedTouches[0].clientX - toque.current; toque.current = null;
           if (Math.abs(dx) > 50) ir(dx > 0 ? -1 : 1);
         }} />
-      <BarraAsignado c={c} formato={pesosCentena} dispTexto={dispTexto} />
-      <div className={'cm-queda' + (!esActual && c.queda < 0 ? ' neg' : '')} data-cm="queda">{pie}</div>
+      {c.arrastre ? (
+        <div className="cc-cuenta" data-cm="cuenta">
+          {celda('Presupuesto', formatPesos(v.presupuesto), false, false, 'presupuesto')}
+          {v.inicial !== null ? celda('Saldo inicial', conSigno(v.inicial), v.inicial < 0, false, 'saldo')
+            : celda(`Saldo de ${nombreMes(mesDe(c.mes, -1))}`, conSigno(v.saldo ?? 0), (v.saldo ?? 0) < 0, false, 'saldo')}
+          {celda('Para comprar', formatPesos(v.disp), v.disp < 0, true, 'para-comprar')}
+          {celda(`Comprado${pct !== null ? ` · ${pct} %` : ''}`, formatPesos(v.asignado), false, false, 'comprado')}
+          {esActual ? celda('Queda', formatPesos(v.queda), v.queda < 0, true, 'queda')
+            : celda(`Pasa a ${nombreMes(mesDe(c.mes, 1))}`, conSigno(v.queda), v.queda < 0, true, 'queda')}
+        </div>
+      ) : (
+        <div className="cc-cuenta cc-sola" data-cm="cuenta">
+          {celda('Comprado', formatPesos(v.asignado), false, false, 'comprado')}
+          <p className="cc-sin">{arranque ? `Sin cuenta corriente (arranca en ${nombreMes(arranque)} ${arranque.slice(0, 4)})` : 'Sin cuenta corriente'}</p>
+        </div>
+      )}
+      {c.arrastre && <BarraAsignado c={c} formato={pesosCentena} soloBarra />}
     </div>
-    <p className="din-linea" data-cm="dolar-mes">Cada mes, al dólar oficial de ese mes</p>
     </>
   );
 }
