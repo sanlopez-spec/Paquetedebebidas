@@ -8,7 +8,7 @@ import { formatMonto, ponerDolar, useDinero } from './montos';
 import { elegirCava, recargarOtras, useSesion } from './Sesion';
 import './compras.css';
 import './juntadas.css';
-import { PantallaVinos } from './AdminVinos';
+import { FichaVino, PantallaVinos } from './AdminVinos';
 import AdminCompras, { avisoSaldo, numerosMes, type Datos as ComprasDatos } from './AdminCompras';
 import SelectorFlechas from './SelectorFlechas';
 import './admin.css';
@@ -702,7 +702,7 @@ export default function AdminPanel({ cavaId, vinoClave = '', ir, volver }: { cav
           </nav>
         </div>
       </div>
-      {cavaId === 'vinos' ? <PantallaVinos ir={ir} recargarLista={recargar} />
+      {cavaId === 'vinos' ? (vinoClave ? <FichaVino key={vinoClave} clave={vinoClave} ir={ir} recargarLista={recargar} /> : <PantallaVinos ir={ir} recargarLista={recargar} />)
         : cavaId
         ? <PantallaFicha id={cavaId} recargarLista={recargar} volver={volver} />
         : <PantallaLista ir={ir} lista={lista} error={error} recargar={recargar} />}

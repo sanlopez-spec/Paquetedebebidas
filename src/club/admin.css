@@ -153,3 +153,6 @@
 .adm-vinos-cel { margin-top: 0; }
 @media (min-width: 900px) { .adm-vinos-cel { display: none; } }
 .adm-revisar-link { color: inherit; text-decoration: underline; }
+.adm-vino-campos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.adm-vino-campos .adm-ancho { grid-column: 1 / -1; }
+.adm-falta-sola { margin-left: 0; }
