@@ -15,7 +15,7 @@ export default function AvisoEscaso({ a, enCava, onAbrir, onCerrar }: {
   return (
     <aside className="vi-gr av-escaso" data-aviso="escaso" aria-label="Vino súper escaso">
       <div className="vi-gr-izq">
-        <div className="vi-rot vi-gr-marca"><svg className="vi-gr-escudo" aria-hidden="true"><use href="#crest" /></svg>VINO SÚPER ESCASO</div>
+        <div className="vi-rot vi-gr-marca"><svg className="vi-gr-escudo" aria-hidden="true"><use href="#crest" /></svg>{vinos.length === 1 ? 'ETIQUETA DE COLECCIÓN' : 'ETIQUETAS DE COLECCIÓN'}</div>
         <h3 className="av-esc-t" data-aviso="escaso-t">{a.titulo}</h3>
         <p className="av-esc-top" data-aviso="escaso-top">Top 0,1 % de los vinos del mundo en Vivino.</p>
       </div>
