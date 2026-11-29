@@ -158,6 +158,9 @@
    Título como .bloque-t (Fraunces 17 px, 600) en crema; "Top 0,1 %" en el dorado del rótulo, al tamaño de la letra chica de la invitación;
    un renglón por vino: el Vivino al tamaño de "Tu parte" (.vi-parte-n) en dorado con "VIVINO" como el rótulo, el vino como .vi-gr-t y la
    bodega como .vi-gr-s; entre renglones, la línea de las dos mitades de la invitación. */
+/* el dorado del cartel, más vivo que el --brass de la app (sobre --ink da 9,6:1): escudo, rótulo, "Top 0,1 %", los 4,7, "VIVINO" y la ›.
+   Sólo dentro de .av-escaso: la invitación a Gran Reserva en Valor sigue con el --brass de siempre. */
+.av-escaso { --esc-oro: #E8B84A; --brass: var(--esc-oro); }
 .av-escaso .av-esc-t { margin: 6px 0 0; padding-right: 32px; font-family: "Fraunces", Georgia, serif; font-size: 17px; font-weight: 600; line-height: 1.2; color: #FFF8EC; }
 .av-escaso .av-esc-top { margin: 3px 0 0; font-size: 12px; line-height: 1.3; color: var(--brass); }
 .av-escaso .av-esc-vinos { padding-top: 4px; }
