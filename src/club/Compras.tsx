@@ -201,14 +201,15 @@ export function LoUltimoQueEntro({ ultimas, onVer }: { ultimas: ComprasInforme['
 
 // Botellas que no son compra del club (regalos y aportes), sin montos. Las 4 más recientes en una grilla de 2 × 2; con más de 4
 // etiquetas, "Ver las N ›" abre la lista completa (de la más nueva a la más vieja). Con 1 a 4 se muestran las que haya y sin botón.
-export function RegalosYAportes({ items }: { items: ComprasInforme['regalos'] }) {
+// El Presidente y el Admin de una cava grupal ven "+ Cargar" (onCargar) y el bloque, aunque todavía no haya nada.
+export function RegalosYAportes({ items, onCargar }: { items: ComprasInforme['regalos']; onCargar?: () => void }) {
   const [todos, setTodos] = useState(false);
-  if (!items.length) return null;
+  if (!items.length && !onCargar) return null;
   const total = items.reduce((s, e) => s + e.botellas, 0);
   const hayMas = items.length > 4;
   return (
     <div className="tpanel" data-cm="regalos">
-      <h3>Regalos y aportes <span>{botellas(total)}</span></h3>
+      <h3>Regalos y aportes {items.length > 0 && <span>{botellas(total)}</span>}{onCargar && <button type="button" className="cm-link" data-cm="regalos-cargar" onClick={onCargar}>+ Cargar</button>}</h3>
       {todos ? (
         <div className="cm-lista" data-cm="regalos-lista">
           {items.map((e, i) => (

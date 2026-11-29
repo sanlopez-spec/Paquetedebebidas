@@ -181,9 +181,14 @@ export function useDinero(conBoton = false) {
   };
 }
 
+// Después de cargar un regalo o un aporte: los montos y el informe de Compras se vuelven a pedir (nada se ajusta a mano en pantalla).
+const EVT_MONTOS = 'edb-montos-recargar';
+export const recargarMontos = () => { window.dispatchEvent(new Event(EVT_MONTOS)); window.setTimeout(() => window.dispatchEvent(new Event(EVT_MONTOS)), 3000); };
 export function useMontos(): EstadoMontos {
   const s = useSesion();
   const [r, setR] = useState<{ cava: string; res: EstadoMontos } | null>(null);
+  const [vuelta, setVuelta] = useState(0);
+  useEffect(() => { const f = () => setVuelta(v => v + 1); window.addEventListener(EVT_MONTOS, f); return () => window.removeEventListener(EVT_MONTOS, f); }, []);
   const cavaId = s.sesion ? s.cavaId : null;
   useEffect(() => {
     if (!cavaId) return;
@@ -197,7 +202,7 @@ export function useMontos(): EstadoMontos {
       })
       .catch(() => { if (vivo) setR({ cava: cavaId, res: { estado: 'error' } }); });
     return () => { vivo = false; };
-  }, [cavaId]);
+  }, [cavaId, vuelta]);
   if (!cavaId) return { estado: 'sin-sesion' };
   return r && r.cava === cavaId ? r.res : { estado: 'cargando' };
 }

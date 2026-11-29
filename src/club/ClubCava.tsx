@@ -8,7 +8,7 @@ import { AvisoDeshacer, BotonesRespuesta, Galeria, HojaAbrir, HojaCargar, HojaAr
 import type { ConsumoPriv, JuntadaPriv } from './Juntadas';
 import { BotonSesion, cavasPropias, esGrupal, nombreCava, useSesion } from './Sesion';
 import { AvatarCava, HojaCavas } from './SelectorCava';
-import { MONTO_TAPADO, formatPesos, montoVisto, ponerDolar, useDinero, useMontos } from './montos';
+import { MONTO_TAPADO, formatPesos, montoVisto, ponerDolar, recargarMontos, useDinero, useMontos } from './montos';
 import { LineaDolar } from './Dinero';
 import Sommelier from './BannersSommelier';
 import AvisoSeccion, { useCerrados } from './AvisoSeccion';
@@ -3496,7 +3496,7 @@ export default function ClubCava() {
                 </div>
               )}
 
-              {ci && <RegalosYAportes items={ci.regalos} />}
+              {ci && <RegalosYAportes items={ci.regalos} onCargar={jt.datos && !jt.datos.individual && jt.datos.puedeArmar ? () => setHojaJt({ tipo: 'cargar' }) : undefined} />}
               {/* la línea del dólar, una sola vez, al final de toda la pantalla */}
               {ci && <LineaDolar />}
               {vacia && !tieneCuota && <div className="tpanel"><EstadoVacio /></div>}
@@ -3905,7 +3905,7 @@ export default function ClubCava() {
           : hojaJt.tipo === 'puntuar' ? <HojaPuntaje consumo={hojaJt.c} e={jt.datos} puedeVotar={hojaJt.pv} onCerrar={() => setHojaJt(null)} onGuardado={() => { setHojaJt(null); jt.recargar(); }} />
           : hojaJt.tipo === 'deshacer' ? <HojaDeshacer consumo={hojaJt.c} onCerrar={() => setHojaJt(null)} onDeshecho={() => { setHojaJt(null); recargarTodo(); }} />
           : hojaJt.tipo === 'galeria' ? <Galeria juntada={hojaJt.j} puedeElegir={hojaJt.j.puedeFotos} onCerrar={() => setHojaJt(null)} onCambio={jt.recargar} />
-          : hojaJt.tipo === 'cargar' ? <HojaCargar cavaId={cavaAct.id} onCerrar={() => setHojaJt(null)} onCargada={() => { setHojaJt(null); recargarTodo(); }} />
+          : hojaJt.tipo === 'cargar' ? <HojaCargar cavaId={cavaAct.id} grupal={!jt.datos?.individual} onCerrar={() => setHojaJt(null)} onCargada={() => { setHojaJt(null); recargarTodo(); recargarMontos(); }} />
           : <HojaAbrir cavaId={cavaAct.id} e={jt.datos} inicial={hojaJt.inicial} onCerrar={() => setHojaJt(null)}
               onAbierta={id => { setHojaJt(null); setDeshacerJt(id); recargarTodo(); }} />
       )}
