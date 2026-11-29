@@ -731,3 +731,126 @@ export function AvisoDeshacer({ consumo, onDeshecho, onPuntuar, onFin }: { consu
     </div>,
     document.querySelector('.club-root') ?? document.body);
 }
+
+// ── cava personal: cargar botellas (sólo su dueño, sin precios) ──
+// El vino: uno que ya existe (el buscador del Panel Admin: copia bodega, cepa, región, provincia, tipo, formato, línea, ícono y Vivino) o uno
+// nuevo (con las opciones que ya existen y el mismo aviso si el nombre se parece a otro). Después: añada, cantidad y posición en cava.
+interface VinoExistente { ref: string; vino: string; bodega: string; cepa: string; region: string; vivinos?: Record<string, number> }
+interface OpcionesVino { cepa: string[]; region: string[]; provincia: string[]; tipo: string[]; formato: string[] }
+const normV = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9ñ ]/g, ' ').replace(/\s+/g, ' ').trim();
+// el Vivino que se copia: el de la misma añada; si no está, el de la añada más nueva que tenga (como el panel)
+const vivinoDe = (viv: Record<string, number> | undefined, anada: string) => {
+  if (!viv) return '';
+  const ks = Object.keys(viv).map(Number).sort((x, z) => z - x), a = anada.trim();
+  const v = a && viv[a] > 0 ? viv[a] : ks.length ? viv[String(ks[0])] : null;
+  return v == null ? '' : String(v).replace('.', ',');
+};
+export function HojaCargar({ cavaId, onCerrar, onCargada }: { cavaId: string; onCerrar: () => void; onCargada: () => void }) {
+  const [q, setQ] = useState('');
+  const [res, setRes] = useState<VinoExistente[] | null>(null);
+  const [elegido, setElegido] = useState<VinoExistente | null>(null);
+  const [nuevo, setNuevo] = useState<null | { vino: string; bodega: string; cepa: string; tipo: string; region: string; provincia: string }>(null);
+  const [opciones, setOpciones] = useState<OpcionesVino | null>(null);
+  const [parecido, setParecido] = useState<VinoExistente | null>(null), [descartado, setDescartado] = useState<string[]>([]);
+  const [anada, setAnada] = useState(''), [cant, setCant] = useState('1'), [posicion, setPosicion] = useState('');
+  const [viv, setViv] = useState<string | null>(null);   // null = sin tocar: el que se copiaría del mismo vino
+  const [error, setError] = useState(''), [guardando, setGuardando] = useState(false);
+  useEffect(() => {
+    if (elegido || nuevo || normV(q).length < 2) { setRes(null); return; }
+    let vivo = true;
+    const t = setTimeout(() => { pedir('vinos', { cava: cavaId, q }).then(r => { if (vivo) { if (r.ok) setRes(r.vinos); else setError(r.error ?? 'No pudimos buscar.'); } }).catch(() => {}); }, 200);
+    return () => { vivo = false; clearTimeout(t); };
+  }, [q, elegido, nuevo, cavaId]);
+  const abrirNuevo = async () => {
+    setNuevo({ vino: q.trim(), bodega: '', cepa: '', tipo: '', region: '', provincia: '' }); setError('');
+    if (!opciones) { const r = await pedir('vinos', { cava: cavaId, q: '', opciones: 1 }); if (r.ok) setOpciones(r.opciones); }
+  };
+  const vivino = viv ?? (elegido ? vivinoDe(elegido.vivinos, anada) : '');
+  async function guardar() {
+    setError('');
+    if (nuevo) {
+      // antes de crear un vino nuevo: ¿ya hay uno parecido?
+      const k = normV(nuevo.vino);
+      if (k && !descartado.includes(k)) {
+        const r = await pedir('vinos', { cava: cavaId, q: nuevo.vino }).catch(() => ({ ok: false }));
+        const p = r.ok ? (r.vinos as VinoExistente[]).find(x => { const n = normV(x.vino); return n.includes(k) || k.includes(n); }) : null;
+        if (p) { setParecido(p); return; }
+      }
+    }
+    setGuardando(true);
+    let r: any;
+    try {
+      r = await pedir('cargar', { cava: cavaId, anada: anada.trim() === '' ? null : Number(anada), cantidad: Number(cant), posicion, vivino: vivino.trim(),
+        ...(elegido ? { fuente: elegido.ref } : { nuevo }) });
+    } catch { r = { ok: false, error: 'No pudimos cargar la botella: revisá la conexión.' }; }
+    setGuardando(false);
+    if (!r.ok) { setError(r.error ?? 'No pudimos cargar la botella.'); return; }
+    onCargada();
+  }
+  const sel = (k: 'cepa' | 'tipo' | 'region' | 'provincia', rotulo: string) => (
+    <div><span className="ses-lbl">{rotulo}</span>
+      <select className="ses-input" value={nuevo![k]} aria-label={rotulo} data-cargar={k} onChange={e => setNuevo(n => ({ ...n!, [k]: e.target.value }))}>
+        <option value="">Elegí</option>
+        {(opciones?.[k] ?? []).map(o => <option key={o} value={o}>{o}</option>)}
+      </select>
+    </div>
+  );
+  const listo = !!elegido || !!nuevo;
+  return (
+    <Hoja titulo="Cargar botella" onCerrar={onCerrar} sucio={listo}>
+      <div className="jt-form" data-jt="cargar">
+        {!listo && (
+          <div className="jt-busca">
+            <input className="ses-input" type="search" placeholder="Buscá un vino que ya exista" value={q} onChange={e => setQ(e.target.value)} data-jt="cargar-buscar" autoFocus />
+            {res !== null && (
+              <div className="jt-res">
+                {res.map(v => (
+                  <button key={v.ref} type="button" className="jt-res-fila" data-vino-ref={v.ref} onClick={() => { setElegido(v); setError(''); }}>
+                    <span><b>{v.vino}</b><small>{[v.bodega, v.cepa, v.region].filter(Boolean).join(' · ')}</small></span>
+                  </button>
+                ))}
+                <button type="button" className="jt-res-fila" data-jt="vino-nuevo" onClick={abrirNuevo}><span><b>+ Vino nuevo (no está en la lista)</b></span></button>
+              </div>
+            )}
+          </div>
+        )}
+        {elegido && (
+          <p className="jt-conf"><b>{elegido.vino}</b><br /><small>{[elegido.bodega, elegido.cepa, elegido.region].filter(Boolean).join(' · ')}</small>
+            {' '}<button type="button" className="ses-link" onClick={() => { setElegido(null); setViv(null); }}>Elegir otro</button></p>
+        )}
+        {nuevo && (
+          <>
+            <label className="ses-lbl" htmlFor="jt-c-vino">Nombre del vino</label>
+            <input id="jt-c-vino" className="ses-input" value={nuevo.vino} autoComplete="off" data-cargar="vino" onChange={e => { setNuevo(n => ({ ...n!, vino: e.target.value })); setParecido(null); }} />
+            {parecido && (
+              <div className="jt-conf" role="alert" data-jt="parecido">
+                <b>¿Es «{parecido.vino}»?</b>{' '}
+                <button type="button" className="ses-link" onClick={() => { setNuevo(null); setElegido(parecido); setParecido(null); }}>Sí, usar ese</button>{' · '}
+                <button type="button" className="ses-link" onClick={() => { setDescartado(d => [...d, normV(nuevo.vino)]); setParecido(null); }}>No, es otro</button>
+              </div>
+            )}
+            <label className="ses-lbl" htmlFor="jt-c-bodega">Bodega</label>
+            <input id="jt-c-bodega" className="ses-input" value={nuevo.bodega} autoComplete="off" data-cargar="bodega" onChange={e => setNuevo(n => ({ ...n!, bodega: e.target.value }))} />
+            <div className="jt-fila2">{sel('cepa', 'Cepa')}{sel('tipo', 'Tipo')}</div>
+            <div className="jt-fila2">{sel('region', 'Región')}{sel('provincia', 'Provincia o país')}</div>
+          </>
+        )}
+        {listo && (
+          <>
+            <div className="jt-fila2">
+              <div><label className="ses-lbl" htmlFor="jt-c-anada">Añada</label><input id="jt-c-anada" className="ses-input" inputMode="numeric" value={anada} onChange={e => setAnada(e.target.value)} data-cargar="anada" /></div>
+              <div><label className="ses-lbl" htmlFor="jt-c-cant">Cantidad</label><input id="jt-c-cant" className="ses-input" inputMode="numeric" value={cant} onChange={e => setCant(e.target.value)} data-cargar="cantidad" /></div>
+            </div>
+            <div className="jt-fila2">
+              <div><label className="ses-lbl" htmlFor="jt-c-pos">Posición en cava <small>(opcional)</small></label><input id="jt-c-pos" className="ses-input" value={posicion} onChange={e => setPosicion(e.target.value)} data-cargar="posicion" /></div>
+              <div><label className="ses-lbl" htmlFor="jt-c-viv">Vivino <small>(opcional)</small></label><input id="jt-c-viv" className="ses-input" inputMode="decimal" placeholder="4,5" value={vivino} onChange={e => setViv(e.target.value)} data-cargar="vivino" /></div>
+            </div>
+            {error && <p className="ses-error" role="alert">{error}</p>}
+            <button type="button" className="ses-principal" disabled={guardando} onClick={guardar} data-jt="cargar-guardar">{guardando ? 'Guardando…' : 'Cargar'}</button>
+          </>
+        )}
+        {!listo && error && <p className="ses-error" role="alert">{error}</p>}
+      </div>
+    </Hoja>
+  );
+}

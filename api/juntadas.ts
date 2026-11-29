@@ -26,6 +26,8 @@
 import { BASE_ID, FLD, TBL, cavasDe, firmar, leerJson, listar, mandarMails, normalizarMail, sesionDe, usuarioPorId, verificar } from './_lib/sesion.js';
 import { armarInvitacion, armarSuspension, cambiosEntre, primerNombre } from './_lib/mailJuntada.js';
 import { destinatarios } from './_lib/destinatarios.js';
+import { Mal, camposVino, opcionesDe, todasLasBotellas, vinos as buscarVinos } from './_lib/compras-admin.js';
+import { escribir as escribirAirtable } from './_lib/panel.js';
 import type { DatosMail } from './_lib/mailJuntada.js';
 import type { Usuario } from './_lib/sesion.js';
 
@@ -558,6 +560,31 @@ async function deshacer(u: Usuario, b: any) {
   return { ok: true };
 }
 
+// ── cava individual: cargar botellas (sólo su dueño; sin precios) ──
+// el buscador de vinos que ya existen (el mismo del Panel Admin) y las opciones para un vino nuevo
+async function vinosCargar(u: Usuario, b: any) {
+  const cx = await contexto(u, String(b.cava ?? ''));
+  if (!cx.individual || !cx.esDueno) throw new Rechazo(403, 'Sólo el dueño de una cava personal puede cargar botellas.');
+  const [r, todas] = await Promise.all([buscarVinos(String(b.q ?? '')), b.opciones ? todasLasBotellas() : Promise.resolve(null)]);
+  return { vinos: r.vinos, ...(todas ? { opciones: opcionesDe(todas) } : {}) };
+}
+// una fila de Botellas con Origen "Fuera del club", la fecha de hoy y la cava del dueño; el vino, copiado de uno existente o nuevo
+async function cargar(u: Usuario, b: any) {
+  const cx = await contexto(u, String(b.cava ?? ''));
+  if (!cx.individual || !cx.esDueno) throw new Rechazo(403, 'Sólo el dueño de una cava personal puede cargar botellas.');
+  const cantidad = Number(b.cantidad), anada = b.anada === '' || b.anada == null ? null : Number(b.anada);
+  if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 1000) throw new Rechazo(400, 'La cantidad tiene que ser un entero desde 1.');
+  if (anada !== null && (!Number.isInteger(anada) || anada < 1900 || anada > 2100)) throw new Rechazo(400, 'La añada no es válida.');
+  let fields: Record<string, unknown>;
+  try { fields = camposVino(b, await todasLasBotellas(), anada); }
+  catch (e) { if (e instanceof Mal) throw new Rechazo(e.estado, e.message); throw e; }
+  const posicion = String(b.posicion ?? '').trim().slice(0, 120);
+  Object.assign(fields, { [FLD.bCava]: [cx.cavaId], [FLD.bFecha]: hoyAR(), [FLD.bOrigen]: 'Fuera del club', [FLD.bComprada]: cantidad,
+    ...(anada !== null ? { [FLD.bAnada]: anada } : {}), ...(posicion ? { [FLD.bPosicion]: posicion } : {}) });
+  const [r] = await escribirAirtable(TBL.botellas, 'POST', [{ fields }]);
+  return { ok: true, botella: r?.id ?? null };
+}
+
 // ── POST responder: "Voy" / "No voy" ──
 async function responder(u: Usuario, b: any) {
   const id = String(b.juntada ?? '');
@@ -689,7 +716,7 @@ export default async function handler(req: any, res: any) {
     }
     if (req.method !== 'POST') return res.status(405).json({ error: 'Método no permitido' });
     const b = await leerJson(req);
-    const acciones: Record<string, (u: Usuario, b: any) => Promise<object>> = { armar, votar, foto: subirFoto, portada, borrarfoto: borrarFoto, abrir, deshacer, responder, borrar: borrarJuntada, recordar, prueba };
+    const acciones: Record<string, (u: Usuario, b: any) => Promise<object>> = { armar, votar, foto: subirFoto, portada, borrarfoto: borrarFoto, abrir, deshacer, cargar, vinos: vinosCargar, responder, borrar: borrarJuntada, recordar, prueba };
     if (!acciones[accion]) return res.status(404).json({ error: 'No existe' });
     return res.status(200).json(await acciones[accion](u, b));
   } catch (e) {

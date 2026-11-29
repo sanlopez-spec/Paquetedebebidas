@@ -4,7 +4,7 @@ import { TarjetaRelevamiento, BloqueVerticales, BloqueHorizontales } from './Col
 import type { ColeccionesApi } from './Colecciones';
 import Consumos from './Consumos';
 import type { AccionesJuntada, ConsumosApi } from './Consumos';
-import { AvisoDeshacer, BotonesRespuesta, Galeria, HojaAbrir, HojaArmar, HojaBorrar, HojaConfirmados, HojaDeshacer, HojaPuntaje, diaMes, diaSemana, paraPuntuar, programadaDe, useJuntadas } from './Juntadas';
+import { AvisoDeshacer, BotonesRespuesta, Galeria, HojaAbrir, HojaCargar, HojaArmar, HojaBorrar, HojaConfirmados, HojaDeshacer, HojaPuntaje, diaMes, diaSemana, paraPuntuar, programadaDe, useJuntadas } from './Juntadas';
 import type { ConsumoPriv, JuntadaPriv } from './Juntadas';
 import { BotonSesion, cavasPropias, esGrupal, nombreCava, useSesion } from './Sesion';
 import { AvatarCava, HojaCavas } from './SelectorCava';
@@ -2684,7 +2684,7 @@ export default function ClubCava() {
 
   // ── Consumos de socios: juntadas, puntajes, fotos y aperturas (todo validado en /api/juntadas) ──
   const jt = useJuntadas(ses.sesion ? cavaAct?.id ?? null : null);
-  type HojaJt = { tipo: 'armar'; j: JuntadaPriv | null; empezar?: boolean } | { tipo: 'borrar'; j: JuntadaPriv } | { tipo: 'confirmados'; j: JuntadaPriv } | { tipo: 'puntuar'; c: ConsumoPriv; pv: boolean } | { tipo: 'galeria'; j: JuntadaPriv } | { tipo: 'deshacer'; c: ConsumoPriv } | { tipo: 'abrir'; inicial?: string | null };
+  type HojaJt = { tipo: 'armar'; j: JuntadaPriv | null; empezar?: boolean } | { tipo: 'borrar'; j: JuntadaPriv } | { tipo: 'confirmados'; j: JuntadaPriv } | { tipo: 'puntuar'; c: ConsumoPriv; pv: boolean } | { tipo: 'galeria'; j: JuntadaPriv } | { tipo: 'deshacer'; c: ConsumoPriv } | { tipo: 'abrir'; inicial?: string | null } | { tipo: 'cargar' };
   const [hojaJt, setHojaJt] = useState<HojaJt | null>(null);
   const [focoJt, setFocoJt] = useState<{ nombre: string; n: number } | null>(null);
   const [deshacerJt, setDeshacerJt] = useState<string | null>(null);
@@ -3436,6 +3436,10 @@ export default function ClubCava() {
         {/* la sección no repite el título "Mi cava" (ya está marcado en la barra); debajo de la grilla, los banners del sommelier (sólo socios) */}
         {section === 'cava' && (
           <div className="bloque bloque-cava-sec" data-bloque="cava">
+            {/* cava personal: su dueño (nadie más, tampoco un Admin que mira otra cava) carga botellas acá, como "+ Abrir botella" en Consumos */}
+            {jt.datos?.individual && jt.datos.esDueno && (
+              <div className="cs-cab" data-cava="cargar"><span /><button type="button" className="jt-armar cs-cab-btn" data-jt="cargar-botella" onClick={() => setHojaJt({ tipo: 'cargar' })}>+ Cargar botella</button></div>
+            )}
             {gridMiCava}
             {ses.sesion && !!ses.cavaId && apiEstado === 'listo' && !!apiData && montos.estado !== 'cargando' && (
               <Sommelier datos={apiData} cavaId={ses.cavaId}
@@ -3901,6 +3905,7 @@ export default function ClubCava() {
           : hojaJt.tipo === 'puntuar' ? <HojaPuntaje consumo={hojaJt.c} e={jt.datos} puedeVotar={hojaJt.pv} onCerrar={() => setHojaJt(null)} onGuardado={() => { setHojaJt(null); jt.recargar(); }} />
           : hojaJt.tipo === 'deshacer' ? <HojaDeshacer consumo={hojaJt.c} onCerrar={() => setHojaJt(null)} onDeshecho={() => { setHojaJt(null); recargarTodo(); }} />
           : hojaJt.tipo === 'galeria' ? <Galeria juntada={hojaJt.j} puedeElegir={hojaJt.j.puedeFotos} onCerrar={() => setHojaJt(null)} onCambio={jt.recargar} />
+          : hojaJt.tipo === 'cargar' ? <HojaCargar cavaId={cavaAct.id} onCerrar={() => setHojaJt(null)} onCargada={() => { setHojaJt(null); recargarTodo(); }} />
           : <HojaAbrir cavaId={cavaAct.id} e={jt.datos} inicial={hojaJt.inicial} onCerrar={() => setHojaJt(null)}
               onAbierta={id => { setHojaJt(null); setDeshacerJt(id); recargarTodo(); }} />
       )}

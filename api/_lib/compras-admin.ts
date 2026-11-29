@@ -38,7 +38,7 @@ async function botellasDeCava(cavaId: string) {
   const todas = await listar(TBL.botellas, [...CAMPOS]);
   return todas.filter(b => ((b.fields[B.cava] ?? []) as string[]).includes(cavaId));
 }
-async function todasLasBotellas() { return listar(TBL.botellas, [...CAMPOS]); }
+export async function todasLasBotellas() { return listar(TBL.botellas, [...CAMPOS]); }
 
 async function dolares(): Promise<Record<string, number>> {
   const d = await dolaresPorMes().catch(() => ({} as Record<string, number>));
@@ -64,7 +64,7 @@ function aLinea(r: any, dolarMes: number): LineaCompra {
 }
 
 // opciones que ya existen en Airtable (las que ya usa alguna botella): así un vino nuevo nunca inventa una opción
-function opcionesDe(todas: any[]) {
+export function opcionesDe(todas: any[]) {
   const set = (campo: string) => [...new Set(todas.map(b => txt(b.fields[campo])).filter(Boolean))].sort((a, z) => a.localeCompare(z, 'es'));
   return { cepa: set(B.cepa), region: set(B.region), provincia: set(B.provincia), tipo: set(B.tipo), formato: set(B.formato) };
 }
@@ -206,15 +206,10 @@ function leerVivino(v: unknown): number | null {
 const COPIA = [B.bodega, B.cepa, B.region, B.provincia, B.tipo, B.formato, B.linea] as const;
 const txtMax = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
-export async function addLinea(d: any) {
-  const cava = d.cava, mes = d.mes;
-  if (typeof cava !== 'string' || !/^rec[A-Za-z0-9]{14}$/.test(cava)) throw new Mal('Falta la cava.');
-  if (typeof mes !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) throw new Mal('Mes inválido.');
-  const cantidad = Number(d.cantidad), costo = Number(d.costo), sugerido = Number(d.sugerido), anada = d.anada === '' || d.anada == null ? null : Number(d.anada);
-  if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 10000) throw new Mal('La cantidad tiene que ser un entero desde 1.');
-  if (!(costo > 0) || !(sugerido > 0) || costo > 1e8 || sugerido > 1e8) throw new Mal('Costo y sugerido tienen que ser mayores a cero.');
-  if (anada !== null && (!Number.isInteger(anada) || anada < 1900 || anada > 2100)) throw new Mal('La añada no es válida.');
-  const todas = await todasLasBotellas();
+// Los datos del vino de una fila nueva de Botellas (los usan "+ Agregar vino" del panel y "+ Cargar botella" de la cava personal):
+// copiados de un vino que ya existe (d.fuente: nombre exacto, bodega, cepa, región, provincia, tipo, formato, línea, ícono y Vivino) o los de
+// un vino nuevo (d.nuevo, con las opciones que ya existen; si el nombre ya existe, 409). Sin cava, fechas ni precios.
+export function camposVino(d: any, todas: any[], anada: number | null): Record<string, unknown> {
   const fields: Record<string, unknown> = {};
   if (typeof d.fuente === 'string' && /^rec[A-Za-z0-9]{14}$/.test(d.fuente)) {
     const f = todas.find(b => b.id === d.fuente);
@@ -246,6 +241,19 @@ export async function addLinea(d: any) {
     const linea = txtMax(n.linea, 120); if (linea) fields[B.linea] = linea;
     const viv = leerVivino(d.vivino ?? n.vivino); if (viv != null) fields[B.vivino] = viv;
   }
+  return fields;
+}
+
+export async function addLinea(d: any) {
+  const cava = d.cava, mes = d.mes;
+  if (typeof cava !== 'string' || !/^rec[A-Za-z0-9]{14}$/.test(cava)) throw new Mal('Falta la cava.');
+  if (typeof mes !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) throw new Mal('Mes inválido.');
+  const cantidad = Number(d.cantidad), costo = Number(d.costo), sugerido = Number(d.sugerido), anada = d.anada === '' || d.anada == null ? null : Number(d.anada);
+  if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 10000) throw new Mal('La cantidad tiene que ser un entero desde 1.');
+  if (!(costo > 0) || !(sugerido > 0) || costo > 1e8 || sugerido > 1e8) throw new Mal('Costo y sugerido tienen que ser mayores a cero.');
+  if (anada !== null && (!Number.isInteger(anada) || anada < 1900 || anada > 2100)) throw new Mal('La añada no es válida.');
+  const todas = await todasLasBotellas();
+  const fields = camposVino(d, todas, anada);
   const tc = await tipoDeCambio(mes);
   Object.assign(fields, {
     [B.cava]: [cava], [B.fecha]: `${mes}-01`, [B.origen]: ORIGEN_CLUB, [B.cantidad]: cantidad,
