@@ -3898,7 +3898,7 @@ export default function ClubCava() {
             catalogo={p => <CatalogoSeleccion rows={rows} cons={cons} cepas={apiData?.cepas?.lista} guarda={jt.datos?.guarda ?? []} usadas={p.usadas} onListo={p.onListo} onCerrar={p.onCerrar} />} />
           : hojaJt.tipo === 'borrar' ? <HojaBorrar pj={hojaJt.j} onCerrar={() => setHojaJt(null)} onBorrada={() => { setHojaJt(null); recargarTodo(); }} />
           : hojaJt.tipo === 'confirmados' ? <HojaConfirmados pj={hojaJt.j} e={jt.datos} onCerrar={() => setHojaJt(null)} />
-          : hojaJt.tipo === 'puntuar' ? <HojaPuntaje consumo={hojaJt.c} e={jt.datos} puedeVotar={hojaJt.pv} onCerrar={() => setHojaJt(null)} onGuardado={jt.recargar} />
+          : hojaJt.tipo === 'puntuar' ? <HojaPuntaje consumo={hojaJt.c} e={jt.datos} puedeVotar={hojaJt.pv} onCerrar={() => setHojaJt(null)} onGuardado={() => { setHojaJt(null); jt.recargar(); }} />
           : hojaJt.tipo === 'deshacer' ? <HojaDeshacer consumo={hojaJt.c} onCerrar={() => setHojaJt(null)} onDeshecho={() => { setHojaJt(null); recargarTodo(); }} />
           : hojaJt.tipo === 'galeria' ? <Galeria juntada={hojaJt.j} puedeElegir={hojaJt.j.puedeFotos} onCerrar={() => setHojaJt(null)} onCambio={jt.recargar} />
           : <HojaAbrir cavaId={cavaAct.id} e={jt.datos} inicial={hojaJt.inicial} onCerrar={() => setHojaJt(null)}

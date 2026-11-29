@@ -345,9 +345,12 @@ export function HojaPuntaje({ consumo, e, puedeVotar, onCerrar, onGuardado }: {
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
   const total = 50 + e.partes.reduce((s, x) => s + (vals[x.clave] ?? 0), 0);
+  // guardar: si sale bien, la hoja se cierra (onGuardado); si falla (también sin conexión), el error en rojo y el botón vuelve a estar activo
   async function guardar() {
     setError(''); setGuardando(true);
-    const r = await pedir('votar', { consumo: consumo.id, ...vals, notas });
+    let r: any;
+    try { r = await pedir('votar', { consumo: consumo.id, ...vals, notas }); }
+    catch { r = { ok: false, error: 'No pudimos guardar el puntaje: revisá la conexión y probá de nuevo.' }; }
     setGuardando(false);
     if (!r.ok) { setError(r.error ?? 'No pudimos guardar el puntaje.'); return; }
     onGuardado();
