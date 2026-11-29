@@ -145,6 +145,7 @@ export function BloqueCuotas({ c, grupal }: { c: CuotasInforme; grupal: boolean 
   const estado = (s: CuotasInforme['socios'][number], yo: boolean) => s.alDia
     ? (s.aFavor > 0 ? `A favor ${$(s.aFavor)}` : 'Al día')
     : `${yo && !grupal ? 'Debés' : 'Debe'} ${mesesTxt(s.meses)} · ${$(s.debe)}`;
+  const debenTodos = c.socios.reduce((t, s) => t + (s.alDia ? 0 : s.debe), 0);
   if (!grupal) {
     const s = c.socios[0];
     if (!s) return null;
@@ -158,13 +159,10 @@ export function BloqueCuotas({ c, grupal }: { c: CuotasInforme; grupal: boolean 
   }
   return (
     <div className="tpanel" data-cm="cuotas">
-      <h3>Cuotas <span>{c.alDia} de {c.total} al día</span></h3>
-      <p className="cm-sub" data-cm="cuotas-sub">{formatMonto(c.cuotaSocio, { moneda: 'USD', dolar: null, redondeo: 'cuota' })} por mes cada uno</p>
-      <div className="acc-cajas" data-cm="cuotas-cajas">
-        <div className="acc-caja"><span>Cuota para compras</span><b data-cm="cuota-compras">{$(c.cuotaPesos)}</b></div>
-        <div className="acc-caja"><span>Guarda</span><b data-cm="cuota-guarda">{$(c.guardaPesos)}</b></div>
-      </div>
-      <div className="cm-totsoc" data-cm="cuota-total"><span>Total por mes, cada uno</span><b>{$(c.totalPesos)}</b></div>
+      <h3>Cuotas <span>{c.alDia} de {c.total} al día</span>{debenTodos > 0
+        ? <b className="cm-cuo-est debe" data-cm="cuotas-deben">Deben {$(debenTodos)}</b>
+        : <b className="cm-cuo-est ok" data-cm="cuotas-deben">✓ Todos al día</b>}</h3>
+      <p className="cm-sub" data-cm="cuotas-sub">Cada uno, por mes: cuota {$(c.cuotaPesos)} ({formatMonto(c.cuotaSocio, { moneda: 'USD', dolar: null, redondeo: 'cuota' })}) + guarda {$(c.guardaPesos)} = {$(c.totalPesos)}</p>
       <div className="cm-socios">
         {c.socios.map(s => {
           const yo = s.id === c.vos;
