@@ -137,6 +137,12 @@
 .cc-t.tot b { font-family: "Fraunces", serif; font-size: 20px; font-weight: 500; }
 .cc-sin { margin: 2px 0 0; font-size: 12px; color: #DCE6E9; }
 .cm-cc .cm-barra { margin-top: 10px; }
+/* Jerarquía en la tarjeta del mes de Compras (el Panel Admin queda como estaba): "Para comprar" y "Queda / Pasa a" son lo importante, al tamaño de los
+   montos de "Tu parte" (.vi-parte-n); Presupuesto, Saldo y Comprado son el camino de la cuenta, al tamaño de los montos de la lista de Cuotas, en el crema suave. */
+.cm-cc .cc-cuenta .cc-t b { font-family: "Archivo", sans-serif; font-size: 13px; font-weight: 600; color: #DCE6E9; }
+.cm-cc .cc-cuenta .cc-t b.neg { color: #F2B8C2; }
+.cm-cc .cc-cuenta .cc-t.tot b { font-family: "Fraunces", serif; font-size: 17px; line-height: 1; font-weight: 500; color: #FFF8EC; }
+.cm-cc .cc-cuenta .cc-t.tot b.neg { color: #F2B8C2; }
 @media (min-width: 900px) {
   .cc-cuenta { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: 16px; align-items: end; margin-top: 14px; }
   .cc-cuenta.cc-sola { display: flex; flex-direction: column; align-items: flex-start; }
