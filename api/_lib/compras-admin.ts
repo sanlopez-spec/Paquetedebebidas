@@ -209,7 +209,8 @@ const txtMax = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().sl
 // Los datos del vino de una fila nueva de Botellas (los usan "+ Agregar vino" del panel y "+ Cargar botella" de la cava personal):
 // copiados de un vino que ya existe (d.fuente: nombre exacto, bodega, cepa, región, provincia, tipo, formato, línea, ícono y Vivino) o los de
 // un vino nuevo (d.nuevo, con las opciones que ya existen; si el nombre ya existe, 409). Sin cava, fechas ni precios.
-export function camposVino(d: any, todas: any[], anada: number | null): Record<string, unknown> {
+// minimo (la carga de un socio): un vino nuevo lleva sólo nombre y bodega, y queda con "Datos por revisar" tildado para completar la ficha después.
+export function camposVino(d: any, todas: any[], anada: number | null, minimo = false): Record<string, unknown> {
   const fields: Record<string, unknown> = {};
   if (typeof d.fuente === 'string' && /^rec[A-Za-z0-9]{14}$/.test(d.fuente)) {
     const f = todas.find(b => b.id === d.fuente);
@@ -226,9 +227,10 @@ export function camposVino(d: any, todas: any[], anada: number | null): Record<s
     if (!vino) throw new Mal('Falta el nombre del vino.');
     const igual = todas.find(b => norm(String(b.fields[B.vino] ?? '')) === norm(vino));
     if (igual) throw new Mal(`Ya existe «${String(igual.fields[B.vino]).trim()}»: elegilo de la lista.`, 409);
-    const op = opcionesDe(todas);
     const bodega = txtMax(n.bodega, 120);
     if (!bodega) throw new Mal('Falta la bodega.');
+    if (minimo) { fields[B.vino] = vino; fields[B.bodega] = bodega; fields[FLD.bRevisar] = true; return fields; }
+    const op = opcionesDe(todas);
     const elegir = (clave: 'cepa' | 'region' | 'provincia' | 'tipo' | 'formato', campo: string, que: string, obligatorio: boolean) => {
       const v = txtMax(n[clave], 80);
       if (!v) { if (obligatorio) throw new Mal(`Falta ${que}.`); return; }

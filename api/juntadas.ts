@@ -560,26 +560,33 @@ async function deshacer(u: Usuario, b: any) {
   return { ok: true };
 }
 
-// ── cava individual: cargar botellas (sólo su dueño; sin precios) ──
+// ── cargar botellas: en la cava personal, su dueño (Origen "Fuera del club"); en una grupal, el Presidente o un Admin (regalos y aportes). Sin precios ──
+const ORIGENES_GRUPAL: Record<string, string> = { regalo: 'Regalo', socio: 'Aporte socio', invitado: 'Aporte invitado' };
+async function quienCarga(u: Usuario, cava: unknown) {
+  const cx = await contexto(u, String(cava ?? ''));
+  if (cx.individual ? !cx.esDueno : !cx.puedeArmar)
+    throw new Rechazo(403, cx.individual ? 'Sólo el dueño de una cava personal puede cargar botellas.' : 'Sólo el Presidente o un Admin pueden cargar regalos y aportes.');
+  return cx;
+}
 // el buscador de vinos que ya existen (el mismo del Panel Admin) y las opciones para un vino nuevo
 async function vinosCargar(u: Usuario, b: any) {
-  const cx = await contexto(u, String(b.cava ?? ''));
-  if (!cx.individual || !cx.esDueno) throw new Rechazo(403, 'Sólo el dueño de una cava personal puede cargar botellas.');
+  await quienCarga(u, b.cava);
   const [r, todas] = await Promise.all([buscarVinos(String(b.q ?? '')), b.opciones ? todasLasBotellas() : Promise.resolve(null)]);
   return { vinos: r.vinos, ...(todas ? { opciones: opcionesDe(todas) } : {}) };
 }
-// una fila de Botellas con Origen "Fuera del club", la fecha de hoy y la cava del dueño; el vino, copiado de uno existente o nuevo
+// una fila de Botellas con la fecha de hoy; el vino, copiado de uno existente o nuevo con datos mínimos (queda por revisar)
 async function cargar(u: Usuario, b: any) {
-  const cx = await contexto(u, String(b.cava ?? ''));
-  if (!cx.individual || !cx.esDueno) throw new Rechazo(403, 'Sólo el dueño de una cava personal puede cargar botellas.');
+  const cx = await quienCarga(u, b.cava);
+  const origen = cx.individual ? 'Fuera del club' : ORIGENES_GRUPAL[String(b.origen ?? '')];
+  if (!origen) throw new Rechazo(400, '¿Es un regalo, un aporte de un socio o de un invitado?');
   const cantidad = Number(b.cantidad), anada = b.anada === '' || b.anada == null ? null : Number(b.anada);
   if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 1000) throw new Rechazo(400, 'La cantidad tiene que ser un entero desde 1.');
   if (anada !== null && (!Number.isInteger(anada) || anada < 1900 || anada > 2100)) throw new Rechazo(400, 'La añada no es válida.');
   let fields: Record<string, unknown>;
-  try { fields = camposVino(b, await todasLasBotellas(), anada); }
+  try { fields = camposVino(b, await todasLasBotellas(), anada, true); }
   catch (e) { if (e instanceof Mal) throw new Rechazo(e.estado, e.message); throw e; }
   const posicion = String(b.posicion ?? '').trim().slice(0, 120);
-  Object.assign(fields, { [FLD.bCava]: [cx.cavaId], [FLD.bFecha]: hoyAR(), [FLD.bOrigen]: 'Fuera del club', [FLD.bComprada]: cantidad,
+  Object.assign(fields, { [FLD.bCava]: [cx.cavaId], [FLD.bFecha]: hoyAR(), [FLD.bOrigen]: origen, [FLD.bComprada]: cantidad,
     ...(anada !== null ? { [FLD.bAnada]: anada } : {}), ...(posicion ? { [FLD.bPosicion]: posicion } : {}) });
   const [r] = await escribirAirtable(TBL.botellas, 'POST', [{ fields }]);
   return { ok: true, botella: r?.id ?? null };

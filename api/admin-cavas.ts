@@ -34,7 +34,7 @@ async function lista() {
   for (const c of b.cavas) for (const s of c.socios) distintos.add(s.id);
   const cavas = b.cavas.map(resumen);
   return {
-    dolar: b.dolar, mesHoy: b.mesHoy, cavas,
+    dolar: b.dolar, mesHoy: b.mesHoy, porRevisar: b.porRevisar, cavas,
     usuarios: b.usuarios.map(u => ({ id: u.id, nombre: u.nombre, email: u.email })),
     totales: {
       cavas: cavas.length, grupales: cavas.filter(c => c.tipo === 'grupal').length, individuales: cavas.filter(c => c.tipo === 'individual').length,

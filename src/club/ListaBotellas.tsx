@@ -12,7 +12,7 @@ import { SelectorMoneda } from './Dinero';
 export interface BotWine {
   an: number | null; vino: string; bod: string; pais: string; reg: string; tipo: string; cepa: string;
   cf?: string; prov?: string; vivino: number | null; qty: number; start: [number, number] | null;
-  eq: number; cons: number; consd: string[]; icono?: boolean;
+  eq: number; cons: number; consd: string[]; icono?: boolean; rev?: boolean;   // rev: datos por revisar (la ficha del vino se completa después)
 }
 export interface BotConsWine {
   vino: string; bod: string; cepa: string; cf?: string; pais: string; reg: string; gpais?: string; gprov?: string; greg?: string;
@@ -91,7 +91,7 @@ function bucketVivino(v: number | null): string {
 interface Et {
   key: string; vino: string; an: number | null; bod: string; regLabel: string; cepa: string; cf: string; tipo: string;
   qty: number; cons: number; consd: string[]; filas: Fila[]; ultima: boolean; probada: boolean; recien: boolean;
-  start: number | null; ratioMax: number; icono: boolean; vivino: number | null; sinGuarda: boolean;
+  start: number | null; ratioMax: number; icono: boolean; vivino: number | null; sinGuarda: boolean; rev: boolean;
 }
 interface Fila {
   id: number; et: Et; vino: string; an: number | null; bod: string; regLabel: string; grupoRegion: string; pais: string;
@@ -127,13 +127,14 @@ function construir(rows: BotWine[], cons: { byYear: Record<string, { wines: BotC
     let et = etiquetas.get(key);
     if (!et) {
       et = { key, vino: r.vino, an: r.an, bod: r.bod, regLabel: '', cepa: r.cepa, cf: r.cf ?? r.cepa, tipo: r.tipo, qty: 0, cons: 0, consd: [], filas: [],
-        ultima: false, probada: false, recien: false, start: null, ratioMax: 1, icono: false, vivino: null, sinGuarda: false };
+        ultima: false, probada: false, recien: false, start: null, ratioMax: 1, icono: false, vivino: null, sinGuarda: false, rev: false };
       etiquetas.set(key, et);
     }
     const f = crearFila(et, { ...r, prov: r.prov ?? '', qty: r.qty, ratio: r.qty ? r.eq / r.qty : 1 });
     if (!et.regLabel) et.regLabel = f.regLabel;
     et.qty += r.qty; et.cons += r.cons; et.consd.push(...(r.consd ?? []));
     et.icono = et.icono || !!r.icono;
+    et.rev = et.rev || !!r.rev;
     et.ratioMax = Math.max(et.ratioMax, f.ratio);
     if (r.vivino != null) et.vivino = Math.max(et.vivino ?? 0, r.vivino);
     if (r.start) { const s = r.start[0] * 12 + r.start[1]; if (et.start == null || s > et.start) et.start = s; }
@@ -159,7 +160,7 @@ function construir(rows: BotWine[], cons: { byYear: Record<string, { wines: BotC
     const w = a.w;
     const pais = w.gpais ?? w.pais, reg = w.greg ?? w.reg;
     const et: Et = { key, vino: w.vino, an: w.an, bod: w.bod, regLabel: '', cepa: w.cepa, cf: w.cf ?? w.cepa, tipo: w.tipo, qty: 0, cons: a.n, consd: a.fechas, filas: [],
-      ultima: false, probada: true, recien: false, start: null, ratioMax: 1, icono: false, vivino: null, sinGuarda: true };
+      ultima: false, probada: true, recien: false, start: null, ratioMax: 1, icono: false, vivino: null, sinGuarda: true, rev: false };
     const f = crearFila(et, { vino: w.vino, an: w.an, bod: w.bod, reg, pais, prov: w.gprov ?? '', tipo: w.tipo, cepa: w.cepa, ab: a.n, sinGuarda: true });
     et.regLabel = f.regLabel;
     soloAbiertas.push(et);
@@ -886,6 +887,7 @@ function Ficha({ et, etiquetas, cepas, esc, onCerrar, onAbrir, onFiltrar, valore
             <div className="bt-ficha-t">{et.vino} <span className="bt-ficha-an">{et.an ?? 's/a'}</span></div>
             <div className="bt-ficha-s">{[et.bod, et.regLabel, et.cepa].filter(Boolean).join(' · ')}</div>
             {posicion && <div className="bt-ficha-pos" data-posicion>Posición: {posicion}</div>}
+            {et.rev && <div className="bt-ficha-rev" data-ficha-rev>Estamos completando los datos de este vino.</div>}
             <div className="bt-marcas">
               {et.vivino != null && <span className="bt-marca bt-m-viv">★ {fmtN(et.vivino, 1)}</span>}
               {et.icono && <span className="bt-marca bt-m-icono">Ícono</span>}

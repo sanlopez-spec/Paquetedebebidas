@@ -72,6 +72,8 @@ const F = {
   eq750:     'fldesdFFsrv9PXKIM',
   cava:      'fldekIJ54IKI1gd2R',
   origen:    'fldA3mlzf0ZkPy3nM',
+  // checkbox: un socio cargó un vino nuevo con datos mínimos y falta completar la ficha
+  revisar:   'fldcnmvmIIkUyyYHz',
   // línea del vino dentro de la bodega; vacío = el vino es su propia línea
   linea:     'fldjrlB7S79dZzU00',
   // Vivino valoraciones (añada): cuánta gente puntuó esa añada; desempata el podio
@@ -428,10 +430,13 @@ export async function servir(req: any, res: any, forzada: CavaForzada | null) {
         fechaIngTs: ingresoDate?.getTime() ?? null,
         _linea: str1(f[F.linea]),
         _origen: str1(f[F.origen]),
+        rev: Boolean(f[F.revisar]),
         // provincia, para Geografía
         _provincia: provincia,
       });
     }
+    // los indicadores de cepa, tipo y región no cuentan las botellas con datos por revisar hasta que tengan el dato
+    const winesDatos = wines.filter(w => !w.rev);
 
     // 6. Build ConsData
     const consDataByYear: Record<string, { n: number; juntadas: Set<number>; wines: any[] }> = {};
@@ -520,7 +525,7 @@ export async function servir(req: any, res: any, forzada: CavaForzada | null) {
 
     // Tipo composición
     const tipoAgg: Record<string, number> = {};
-    for (const w of wines) tipoAgg[w.tipo] = (tipoAgg[w.tipo] || 0) + w.qty;
+    for (const w of winesDatos) tipoAgg[w.tipo] = (tipoAgg[w.tipo] || 0) + w.qty;
     const tipoComposicion = Object.entries(tipoAgg)
       .sort((a, b) => b[1] - a[1])
       .map(([tipo, count]) => ({ tipo, count, pct: Math.round(count / totalEnGuarda * 100) }));
@@ -535,9 +540,9 @@ export async function servir(req: any, res: any, forzada: CavaForzada | null) {
 
     // Stats para tarjetas de sección. `cepasCount` se calcula más abajo, con
     // la tabla Cepas (sólo filas con "Es uva"), en el bloque 7b.
-    const regionesCount = new Set(wines.filter(w => w.reg).map(w => `${w.pais}|${w.reg}`)).size;
+    const regionesCount = new Set(winesDatos.filter(w => w.reg).map(w => `${w.pais}|${w.reg}`)).size;
     const bodegasCount = new Set(wines.map(w => w.bod)).size;
-    const paisesCount = new Set(wines.map(w => w.pais)).size;
+    const paisesCount = new Set(winesDatos.map(w => w.pais)).size;
     const NOW_YEAR = new Date().getUTCFullYear();
     let edGW = 0, edGN = 0;
     for (const w of wines) { if (w.an) { edGW += (NOW_YEAR - w.an) * w.qty; edGN += w.qty; } }
@@ -596,7 +601,7 @@ export async function servir(req: any, res: any, forzada: CavaForzada | null) {
     const regAcc = new Map<string, RegAcc>();
     type BodAcc = { bodega: string; botellas: number; regs: Map<string, number>; ws: any[] };
     const bodAcc = new Map<string, BodAcc>();
-    for (const w of wines) {
+    for (const w of winesDatos) {
       if (w.reg) {
         const k = `${w.pais}|${w.reg}`;
         if (!regAcc.has(k)) regAcc.set(k, { region: w.reg, pais: w.pais, provincia: w._provincia, botellas: 0, bods: new Map(), ws: [] });
@@ -666,7 +671,7 @@ export async function servir(req: any, res: any, forzada: CavaForzada | null) {
       if (!m.has(k)) m.set(k, { enGuarda: 0, abiertas: 0 });
       m.get(k)![campo] += n;
     };
-    for (const w of wines) {
+    for (const w of winesDatos) {
       if (w.pais === 'Argentina') suma(provMap, w._provincia, 'enGuarda', w.qty);
       else suma(paisMap, w.pais, 'enGuarda', w.qty);
     }
@@ -677,7 +682,7 @@ export async function servir(req: any, res: any, forzada: CavaForzada | null) {
     const ordenGA = (a: [string, { enGuarda: number; abiertas: number }], b: [string, { enGuarda: number; abiertas: number }]) =>
       b[1].enGuarda - a[1].enGuarda || b[1].abiertas - a[1].abiertas || a[0].localeCompare(b[0], 'es');
     const geoProvincias = [...provMap.entries()].sort(ordenGA).map(([provincia, v]) => {
-      const ws = wines.filter(w => w.pais === 'Argentina' && w._provincia === provincia);
+      const ws = winesDatos.filter(w => w.pais === 'Argentina' && w._provincia === provincia);
       const bods = new Map<string, number>();
       for (const w of ws) bods.set(w.bod, (bods.get(w.bod) || 0) + w.qty);
       return {
@@ -698,7 +703,7 @@ export async function servir(req: any, res: any, forzada: CavaForzada | null) {
       if (c.pais === 'Argentina') { if (c.region) abPorRegion.set(c.region, (abPorRegion.get(c.region) || 0) + c.cant); }
       else abImportados += c.cant;
     }
-    const guImportados = wines.filter(w => w.pais !== 'Argentina').reduce((s, w) => s + w.qty, 0);
+    const guImportados = winesDatos.filter(w => w.pais !== 'Argentina').reduce((s, w) => s + w.qty, 0);
     const espejoRegiones = geoRegiones
       .filter(r => r.pais === 'Argentina')
       .map(r => ({ region: r.region, gu: r.botellas, ab: abPorRegion.get(r.region) || 0 }))
@@ -706,13 +711,13 @@ export async function servir(req: any, res: any, forzada: CavaForzada | null) {
       .sort((a, b) => b.gu - a.gu || (b.gu + b.ab) - (a.gu + a.ab) || a.region.localeCompare(b.region, 'es'))
       .slice(0, 8);
 
-    const paisesProbados = new Set<string>([...wines.map(w => w.pais), ...consGeo.map((c: any) => c.pais)].filter(Boolean));
+    const paisesProbados = new Set<string>([...winesDatos.map(w => w.pais), ...consGeo.map((c: any) => c.pais)].filter(Boolean));
     const geografia = {
       regiones: geoRegiones,
       bodegas: geoBodegas,
       provincias: geoProvincias,
       paises: geoPaises,
-      paisesEnGuarda: new Set(wines.map(w => w.pais)).size,
+      paisesEnGuarda: new Set(winesDatos.map(w => w.pais)).size,
       paisesProbados: paisesProbados.size,
       abiertasTotal: consGeo.reduce((s: number, c: any) => s + c.cant, 0),
       espejo: { regiones: espejoRegiones, importados: { gu: guImportados, ab: abImportados } },
@@ -754,7 +759,7 @@ export async function servir(req: any, res: any, forzada: CavaForzada | null) {
       return cepasAgg.get(key)!;
     }
 
-    for (const w of wines) {
+    for (const w of winesDatos) {
       const a = tomaCepa(w.cepa, w.tipo);
       if (!a) continue;
       a.enGuarda += w.qty;
@@ -851,7 +856,7 @@ export async function servir(req: any, res: any, forzada: CavaForzada | null) {
           }),
       };
     }
-    const tipoGuarda = porTipo(wines.map(w => ({ tipo: w.tipo, qty: w.qty })));
+    const tipoGuarda = porTipo(winesDatos.map(w => ({ tipo: w.tipo, qty: w.qty })));
     const tipoAbiertas = porTipo(consRecs.map(c => ({
       tipo: str1(c.fields[FC.tipoL]).toLowerCase(),
       qty: Number(c.fields[FC.cantidad]) || 0,
@@ -864,7 +869,7 @@ export async function servir(req: any, res: any, forzada: CavaForzada | null) {
     // 7c. Tramos de edad de lo que está en guarda ──────────────────
     // Edad = año actual − añada. Las botellas sin añada no entran.
     const tramosEdad = TRAMOS_EDAD.map(t => ({ tramo: t.tramo, botellas: 0, color: t.color }));
-    for (const w of wines) {
+    for (const w of winesDatos) {
       if (!w.an) continue;
       const edad = NOW_YEAR - w.an;
       let i = TRAMOS_EDAD.findIndex(t => edad <= t.hasta);
@@ -881,7 +886,7 @@ export async function servir(req: any, res: any, forzada: CavaForzada | null) {
     // una fila por vino + añada (suma las compras del mismo vino); alimenta el panel de cada año
     const etiqMap = new Map<string, { an: number; vino: string; bodega: string; cepa: string; tipo: string; botellas: number; vivino: number | null }>();
     let sinAnadaEsp = 0, sinAnadaResto = 0;
-    for (const w of wines) {
+    for (const w of winesDatos) {
       if (!w.an) {
         if (w.tipo === 'espumante') sinAnadaEsp += w.qty; else sinAnadaResto += w.qty;
         continue;
@@ -936,7 +941,7 @@ export async function servir(req: any, res: any, forzada: CavaForzada | null) {
     const sinFormato = (v: string) => v.replace(/\s+(doble magnum|magnum|jeroboam|salmanazar)$/i, '').trim();
     const verMap = new Map<string, { vino: string; bodega: string; cepa: string; color: string; porAnio: Map<number, { n: number; mejor: string; mejorQty: number }> }>();
     const horMap = new Map<string, { linea: string; an: number; bodega: string; vinos: Map<string, { nombre: string; cepa: string; color: string; guarda: number; n: number; mejor: string; mejorQty: number }> }>();
-    for (const w of wines) {
+    for (const w of winesDatos) {
       if (!w.an) continue;
       const nombre = sinFormato(w.vino);
       const vk = nombre.toLowerCase();

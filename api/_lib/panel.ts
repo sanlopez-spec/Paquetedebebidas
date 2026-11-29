@@ -62,6 +62,7 @@ export interface Base {
   pagos: { id: string; cava: string; usuario: string; usuarioNombre: string; mes: string; usd: number; ars: number | null; dolar: number | null; medio: string; fecha: string; notas: string; creado: string }[];
   usuarios: { id: string; nombre: string; email: string; telefono: string; admin: boolean }[];
   numeroSiguiente: number;
+  porRevisar: number;   // botellas cargadas por socios con datos mínimos (Datos por revisar tildado)
 }
 
 export async function cargarBase(): Promise<Base> {
@@ -74,7 +75,7 @@ export async function cargarBase(): Promise<Base> {
   const pagR = await listar(TBL.pagos, [FLD.pUsuario, FLD.pCava, FLD.pMes, FLD.pMonto, P.pArs, P.pDolar, P.pMedio, P.pFecha, P.pNotas]);
   const gdaR = await listar(T_GUARDA, [P.xMes, P.xCava, P.xCuota, P.xGuarda]);
   const botR = await listar(TBL.botellas, [FLD.bVino, FLD.bAnada, FLD.bCava, FLD.bEnGuarda, FLD.bPagadoUSD, FLD.bValorUSD, FLD.bGananciaEstiba,
-    FLD.bComprada, FLD.bOrigen, FLD.bFecha, FLD.bSugeridoUSD, FLD.bIcono, FLD.bFormato, FLD.bBodega, FLD.bCepa, FLD.bPagadoARS]);
+    FLD.bComprada, FLD.bOrigen, FLD.bFecha, FLD.bSugeridoUSD, FLD.bIcono, FLD.bFormato, FLD.bBodega, FLD.bCepa, FLD.bPagadoARS, FLD.bRevisar]);
 
   // dólar de cada mes (tabla Tipo de cambio); el mes en curso usa el de hoy, como Compras
   const dolares = await dolaresPorMes().catch(() => ({} as Record<string, number>));
@@ -185,7 +186,8 @@ export async function cargarBase(): Promise<Base> {
     };
   }).sort((a, b) => a.numero.localeCompare(b.numero));
   const maxN = Math.max(0, ...cavasR.map(c => Number((numeroDe(c).match(/\d+/) ?? ['0'])[0])));
-  return { hoy, mesHoy, dolar, cavas, pagos: pagosAll, usuarios: [...usuarios.values()], numeroSiguiente: maxN + 1 };
+  return { hoy, mesHoy, dolar, cavas, pagos: pagosAll, usuarios: [...usuarios.values()], numeroSiguiente: maxN + 1,
+    porRevisar: botR.filter(b => b.fields[FLD.bRevisar]).reduce((t, b) => t + (num1(b.fields[FLD.bComprada]) || 1), 0) };
 }
 
 export const rotuloNumero = (n: number) => `#${String(n).padStart(3, '0')}`;

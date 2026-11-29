@@ -21,7 +21,7 @@ interface Resumen {
 }
 interface MesActual { asignado: number; disponible: number; queda: number; saldoAnterior: number | null; botellas: number; arrastre: boolean; mes: string; cuota: number; dolar: number | null }
 interface Persona { id: string; nombre: string; email: string }
-interface Lista { dolar: { mes: string; valor: number } | null; mesHoy: string; cavas: Resumen[]; usuarios: Persona[];
+interface Lista { dolar: { mes: string; valor: number } | null; mesHoy: string; porRevisar?: number; cavas: Resumen[]; usuarios: Persona[];
   totales: { cavas: number; grupales: number; individuales: number; catalogo: number; socios: number; cuotaUsd: number; deudaArs: number; deudores: number } }
 interface Socio { id: string; nombre: string; email: string; telefono: string; notas: string; rol: string; desde: string; membresia: string | null;
   alDia: boolean; meses: number; debeArs: number; aFavorUsd: number; adeudados: string[]; otras: string[] }
@@ -182,6 +182,7 @@ function PantallaLista({ ir, lista, error, recargar }: { ir: (h: string) => void
       {!lista && !error && <p className="adm-gris adm-cargando" role="status">Cargando…</p>}
       {lista && (
         <>
+          {(lista.porRevisar ?? 0) > 0 && <p className="adm-gris adm-revisar" data-adm="por-revisar">{lista.porRevisar} {lista.porRevisar === 1 ? 'botella con datos por revisar' : 'botellas con datos por revisar'}</p>}
           <Totales l={lista} />
           <div className="adm-filtros">
             <input className="ses-input adm-buscar" type="search" placeholder="Buscar por número, cava o socio" aria-label="Buscar" value={q} onChange={e => setQ(e.target.value)} />
