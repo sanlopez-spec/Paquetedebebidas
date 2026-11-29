@@ -8,6 +8,7 @@ import { formatMonto, ponerDolar, useDinero } from './montos';
 import { elegirCava, recargarOtras, useSesion } from './Sesion';
 import './compras.css';
 import './juntadas.css';
+import { PantallaVinos } from './AdminVinos';
 import AdminCompras, { avisoSaldo, numerosMes, type Datos as ComprasDatos } from './AdminCompras';
 import SelectorFlechas from './SelectorFlechas';
 import './admin.css';
@@ -21,7 +22,7 @@ interface Resumen {
 }
 interface MesActual { asignado: number; disponible: number; queda: number; saldoAnterior: number | null; botellas: number; arrastre: boolean; mes: string; cuota: number; dolar: number | null }
 interface Persona { id: string; nombre: string; email: string }
-interface Lista { dolar: { mes: string; valor: number } | null; mesHoy: string; porRevisar?: number; cavas: Resumen[]; usuarios: Persona[];
+interface Lista { dolar: { mes: string; valor: number } | null; mesHoy: string; porRevisar?: number; vinosPorRevisar?: number; cavas: Resumen[]; usuarios: Persona[];
   totales: { cavas: number; grupales: number; individuales: number; catalogo: number; socios: number; cuotaUsd: number; deudaArs: number; deudores: number } }
 interface Socio { id: string; nombre: string; email: string; telefono: string; notas: string; rol: string; desde: string; membresia: string | null;
   alDia: boolean; meses: number; debeArs: number; aFavorUsd: number; adeudados: string[]; otras: string[] }
@@ -35,7 +36,7 @@ interface Ficha { dolar: Lista['dolar']; hoy: string; mesHoy: string; usuarios: 
   cava: CavaFicha }
 
 // ── pedidos ──
-async function pedir<T = any>(action: string, cuerpo?: object, query = ''): Promise<T> {
+export async function pedir<T = any>(action: string, cuerpo?: object, query = ''): Promise<T> {
   const r = await fetch(`/api/admin-cavas?action=${action}${query}`, cuerpo
     ? { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) }
     : { credentials: 'same-origin' });
@@ -182,7 +183,7 @@ function PantallaLista({ ir, lista, error, recargar }: { ir: (h: string) => void
       {!lista && !error && <p className="adm-gris adm-cargando" role="status">Cargando…</p>}
       {lista && (
         <>
-          {(lista.porRevisar ?? 0) > 0 && <p className="adm-gris adm-revisar" data-adm="por-revisar">{lista.porRevisar} {lista.porRevisar === 1 ? 'botella con datos por revisar' : 'botellas con datos por revisar'}</p>}
+          {(lista.porRevisar ?? 0) > 0 && <p className="adm-gris adm-revisar" data-adm="por-revisar"><a href="#admin/vinos?filtro=completar" className="adm-gris adm-revisar-link" onClick={e => { e.preventDefault(); ir('admin/vinos?filtro=completar'); }}>{lista.porRevisar} {lista.porRevisar === 1 ? 'botella con datos por revisar' : 'botellas con datos por revisar'}</a></p>}
           <Totales l={lista} />
           <div className="adm-filtros">
             <input className="ses-input adm-buscar" type="search" placeholder="Buscar por número, cava o socio" aria-label="Buscar" value={q} onChange={e => setQ(e.target.value)} />
@@ -681,7 +682,7 @@ function HojaPago({ f, onCerrar, onGuardado }: { f: Ficha; onCerrar: () => void;
 }
 
 // ══════════════════════════ ENTRADA ══════════════════════════
-export default function AdminPanel({ cavaId, ir, volver }: { cavaId: string; ir: (hash: string) => void; volver: () => void }) {
+export default function AdminPanel({ cavaId, vinoClave = '', ir, volver }: { cavaId: string; vinoClave?: string; ir: (hash: string) => void; volver: () => void }) {
   const { lista, error, recargar } = useLista();
   const ses = useSesion();
   const ref = useRef<HTMLDivElement>(null);
@@ -694,12 +695,15 @@ export default function AdminPanel({ cavaId, ir, volver }: { cavaId: string; ir:
           <button type="button" className="sec-back-btn" data-adm="volver-app" onClick={volver}>← Volver a la app</button>
           <b className="adm-bar-t">Panel Admin</b>
           <nav className="adm-tabs" aria-label="Secciones del panel">
-            <button type="button" className="on" aria-current="page" onClick={() => ir('admin')}>Cavas</button>
+            <button type="button" className={cavaId === 'vinos' ? '' : 'on'} aria-current={cavaId === 'vinos' ? undefined : 'page'} onClick={() => ir('admin')}>Cavas</button>
+            <button type="button" className={cavaId === 'vinos' ? 'on' : ''} aria-current={cavaId === 'vinos' ? 'page' : undefined} data-adm="tab-vinos" onClick={() => ir('admin/vinos')}>Vinos
+              {(lista?.vinosPorRevisar ?? 0) > 0 && <span className="adm-pill-n" data-adm="tab-vinos-n">{lista!.vinosPorRevisar}</span>}</button>
             <button type="button" disabled>Compras · Próximamente</button>
           </nav>
         </div>
       </div>
-      {cavaId
+      {cavaId === 'vinos' ? <PantallaVinos ir={ir} recargarLista={recargar} />
+        : cavaId
         ? <PantallaFicha id={cavaId} recargarLista={recargar} volver={volver} />
         : <PantallaLista ir={ir} lista={lista} error={error} recargar={recargar} />}
     </div>

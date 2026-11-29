@@ -3246,13 +3246,15 @@ export default function ClubCava() {
   // PANEL ADMIN (#admin y #admin/{cava}): la barra de arriba de siempre y, en el celular, sin la barra fija de abajo
   // ─────────────────────────────────────────────────────────────────
   if (isStandalone && /^#admin(\/|$)/.test(location.hash)) {
-    const cavaAdmin = location.hash.slice(1).split('?')[0].split('/')[1] ?? '';
+    const partesAdmin = location.hash.slice(1).split('?')[0].split('/');
+    const cavaAdmin = partesAdmin[1] ?? '';
+    const vinoAdmin = partesAdmin[2] ? decodeURIComponent(partesAdmin[2]) : '';
     return (
       <div className="club-root tablero-app" ref={rootRef} data-pantalla="admin">
         {SVG_SYMBOLS}
         {header}
         <Suspense fallback={null}>
-          <AdminPanel cavaId={cavaAdmin} ir={h => navigate(`/club/cava#${h}`)} volver={() => navigate('/club/cava')} />
+          <AdminPanel cavaId={cavaAdmin} vinoClave={vinoAdmin} ir={h => navigate(`/club/cava#${h}`)} volver={() => navigate('/club/cava')} />
         </Suspense>
         {hojaCavasNodo}
       </div>

@@ -62,6 +62,7 @@ export interface Base {
   pagos: { id: string; cava: string; usuario: string; usuarioNombre: string; mes: string; usd: number; ars: number | null; dolar: number | null; medio: string; fecha: string; notas: string; creado: string }[];
   usuarios: { id: string; nombre: string; email: string; telefono: string; admin: boolean }[];
   numeroSiguiente: number;
+  vinosPorRevisar: number;   // vinos distintos (Vino + Bodega + Añada + Formato) con Datos por revisar
   porRevisar: number;   // botellas cargadas por socios con datos mínimos (Datos por revisar tildado)
 }
 
@@ -187,6 +188,7 @@ export async function cargarBase(): Promise<Base> {
   }).sort((a, b) => a.numero.localeCompare(b.numero));
   const maxN = Math.max(0, ...cavasR.map(c => Number((numeroDe(c).match(/\d+/) ?? ['0'])[0])));
   return { hoy, mesHoy, dolar, cavas, pagos: pagosAll, usuarios: [...usuarios.values()], numeroSiguiente: maxN + 1,
+    vinosPorRevisar: new Set(botR.filter(b => b.fields[FLD.bRevisar]).map(b => [txt(b.fields[FLD.bVino]), txt(b.fields[FLD.bBodega]), num1(b.fields[FLD.bAnada]) || '', txt(b.fields[FLD.bFormato])].map(x => String(x).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9ñ ]/g, ' ').replace(/\s+/g, ' ').trim()).join('~'))).size,
     porRevisar: botR.filter(b => b.fields[FLD.bRevisar]).reduce((t, b) => t + (num1(b.fields[FLD.bComprada]) || 1), 0) };
 }
 

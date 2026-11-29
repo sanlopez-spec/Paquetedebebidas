@@ -8,6 +8,7 @@
 import { FLD, TBL, cavasDe, leerJson, sesionDe } from './_lib/sesion.js';
 import { mandarEscasos } from './_lib/escasos.js';
 import { estadoDominio, estadoMail } from './_lib/resendEstado.js';
+import { catalogo, updateVino } from './_lib/catalogo-admin.js';
 import { Mal, addLinea, comprasMes, deleteLinea, updateLinea, vinos } from './_lib/compras-admin.js';
 import { P, T_GUARDA, cargarBase, escribir, primerNombre, rotuloNumero, r2, type Base, type CavaPanel } from './_lib/panel.js';
 
@@ -34,7 +35,7 @@ async function lista() {
   for (const c of b.cavas) for (const s of c.socios) distintos.add(s.id);
   const cavas = b.cavas.map(resumen);
   return {
-    dolar: b.dolar, mesHoy: b.mesHoy, porRevisar: b.porRevisar, cavas,
+    dolar: b.dolar, mesHoy: b.mesHoy, porRevisar: b.porRevisar, vinosPorRevisar: b.vinosPorRevisar, cavas,
     usuarios: b.usuarios.map(u => ({ id: u.id, nombre: u.nombre, email: u.email })),
     totales: {
       cavas: cavas.length, grupales: cavas.filter(c => c.tipo === 'grupal').length, individuales: cavas.filter(c => c.tipo === 'individual').length,
@@ -235,6 +236,7 @@ export default async function handler(req: any, res: any) {
       if (action === 'list') return res.status(200).json(await lista());
       if (action === 'detail') return res.status(200).json(await detalle(rec(String(req.query?.cava ?? ''), 'la cava')));
       if (action === 'comprasMes') return res.status(200).json(await comprasMes(rec(String(req.query?.cava ?? ''), 'la cava'), String(req.query?.mes ?? '') || undefined));
+      if (action === 'catalogo') return res.status(200).json(await catalogo());   // (no 'vinos': ese ya es el buscador de "+ Agregar vino")
       if (action === 'vinos') return res.status(200).json(await vinos(String(req.query?.q ?? '')));
       // el estado de un mail en Resend (la prueba del vino escaso) y si el dominio del remitente está verificado
       if (action === 'escasosEstado') {
@@ -245,7 +247,7 @@ export default async function handler(req: any, res: any) {
       return res.status(400).json({ error: 'Acción desconocida.' });
     }
     const d = await leerJson(req);
-    const acciones: Record<string, (d: any) => Promise<unknown>> = { updateCava, updateUsuario, addSocio, upsertGuarda, createPago, createCava,
+    const acciones: Record<string, (d: any) => Promise<unknown>> = { updateCava, updateUsuario, addSocio, upsertGuarda, createPago, createCava, updateVino,
       updateLinea: (x: any) => updateLinea(rec(x.id, 'la línea'), x.campo, x.valor), addLinea, deleteLinea: (x: any) => deleteLinea(rec(x.id, 'la línea')) };
     if (!acciones[action]) return res.status(400).json({ error: 'Acción desconocida.' });
     return res.status(200).json(await acciones[action](d));

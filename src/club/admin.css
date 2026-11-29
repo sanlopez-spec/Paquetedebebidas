@@ -137,3 +137,19 @@
 .adm-mes input { margin-right: 6px; }
 .adm-mes small { font-size: 11.5px; color: #6a4a4f; }
 .adm-mes.on { border-color: var(--burgundy); background: rgba(107,30,46,.06); }
+
+/* pestaña Vinos */
+.adm-tabs button .adm-pill-n { margin-left: 6px; font-size: 9.5px; font-weight: 700; letter-spacing: .08em; color: var(--ink); background: #C9A35C; border-radius: 3px; padding: 3px 6px; }
+.adm-pastilla { font-family: "Archivo", sans-serif; font-size: 12px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line-strong); background: none; color: #6a4a4f; cursor: pointer; white-space: nowrap; }
+.adm-pastilla.on { background: var(--burgundy); border-color: var(--burgundy); color: #FFF8EC; }
+.adm-vino { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--parchment-2); border: 1px solid var(--line-strong); padding: 12px 14px; cursor: pointer; color: var(--ink); }
+.adm-vino-txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.adm-vino-t { font-size: 14.5px; font-weight: 700; }
+.adm-vino-txt small { font-size: 12px; color: #6a4a4f; }
+.adm-falta { margin-left: 8px; font-style: normal; font-size: 9.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #FFF8EC; background: #6B1E2E; border-radius: 3px; padding: 3px 6px; white-space: nowrap; vertical-align: middle; }
+.adm-vino-n { flex: none; font-family: "Fraunces", serif; font-size: 20px; font-weight: 500; color: #6B1E2E; text-decoration: underline; background: none; border: 0; padding: 4px 2px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.adm-vino-total { border-top: 1px solid var(--line-strong); }
+.adm-vino-ver { margin-top: 14px; width: 100%; }
+.adm-vinos-cel { margin-top: 0; }
+@media (min-width: 900px) { .adm-vinos-cel { display: none; } }
+.adm-revisar-link { color: inherit; text-decoration: underline; }
