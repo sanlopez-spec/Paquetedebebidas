@@ -356,8 +356,7 @@ function TarjetaCuenta({ mes, mesHoy, lista, d, abierto, onToggle, onIr }: {
               : celda(`Saldo de ${mesNombre(mesAnt)}`, conSignoArs(p!.saldoAnterior ?? 0), (p!.saldoAnterior ?? 0) < 0, false, 'saldo')}
             {celda('Para comprar', ars(nm!.disponible), nm!.disponible < 0, true, 'para-comprar')}
             {celda(`Comprado${pct !== null ? ` · ${pct} %` : ''}`, ars(nm!.asignado), false, false, 'comprado')}
-            {terminado ? celda(`Pasa a ${mesNombre(mesSig)}`, conSignoArs(nm!.queda), nm!.queda < 0, true, 'queda')
-              : celda('Queda', ars(nm!.queda), nm!.queda < 0, true, 'queda')}
+            {celda(`Pasa a ${mesNombre(mesSig)}`, terminado ? conSignoArs(nm!.queda) : ars(nm!.queda), nm!.queda < 0, true, 'queda')}
           </div>
         ) : (
           <div className="cc-cuenta cc-sola" data-adm="cuenta">

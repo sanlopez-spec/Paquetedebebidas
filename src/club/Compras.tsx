@@ -99,7 +99,7 @@ export function TarjetaMeses({ meses }: { meses: ComprasMes[] }) {
   const v = pesosVistos(meses)[i];
   const { sinCompras } = estadoMes(c, esActual, pesosCentena, v);
   // la cuenta del mes en celdas, como la tarjeta azul del Panel Admin (a la centena): Presupuesto · Saldo de {mes} o Saldo inicial ·
-  // Para comprar · Comprado · N % · Pasa a {mes} o Queda. Antes de "Saldo desde", sólo Comprado.
+  // Para comprar · Comprado · N % · Pasa a {mes siguiente}. Antes de "Saldo desde", sólo Comprado.
   const conSigno = (n: number) => (n > 0 ? '+' + formatPesos(n) : formatPesos(n));
   const pct = c.disponible > 0 ? Math.round((c.asignado / c.disponible) * 100) : null;
   const arranque = meses.find(m => m.arrastre)?.mes;
@@ -124,8 +124,7 @@ export function TarjetaMeses({ meses }: { meses: ComprasMes[] }) {
             : celda(`Saldo de ${nombreMes(mesDe(c.mes, -1))}`, conSigno(v.saldo ?? 0), (v.saldo ?? 0) < 0, false, 'saldo')}
           {celda('Para comprar', formatPesos(v.disp), v.disp < 0, true, 'para-comprar')}
           {celda(`Comprado${pct !== null ? ` · ${pct} %` : ''}`, formatPesos(v.asignado), false, false, 'comprado')}
-          {esActual ? celda('Queda', formatPesos(v.queda), v.queda < 0, true, 'queda')
-            : celda(`Pasa a ${nombreMes(mesDe(c.mes, 1))}`, conSigno(v.queda), v.queda < 0, true, 'queda')}
+          {celda(`Pasa a ${nombreMes(mesDe(c.mes, 1))}`, esActual ? formatPesos(v.queda) : conSigno(v.queda), v.queda < 0, true, 'queda')}
         </div>
       ) : (
         <div className="cc-cuenta cc-sola" data-cm="cuenta">
