@@ -7,7 +7,8 @@ import { enMillones, useDinero, useMontos } from './montos';
 import type { InformeValor } from './montos';
 import { MessageCircle, PiggyBank } from 'lucide-react';
 import { useSesion } from './Sesion';
-import { WA } from './Colecciones';
+import { WA, urlRelevamiento } from './Colecciones';
+import { BotonEmpezar } from './Compras';
 import { MontoGrande, ValorHoy, cuentaDeValor } from './TarjetaValor';
 import AvisoSeccion, { guardarHito, leerHito } from './AvisoSeccion';
 import { hitoTxt, hitoValor } from './avisos';
@@ -146,7 +147,35 @@ function Crecieron({ inf }: { inf: InformeValor }) {
   );
 }
 
-export default function PantallaValor({ afuera }: { nombre: string; afuera: number }) {
+// Una cava sin compras del club: en lugar del informe (que daría todo en $0), una sola tarjeta clara, la de "¿Cuánto vale tu cava hoy?".
+// Con cuota, lo que va a pasar con la primera compra y el plan; sin cuota, la invitación a que el club compre. Con 20 botellas de afuera
+// o más, al pie, el relevamiento.
+function SinCompras({ inf, conCuota, mes, afuera }: { inf: InformeValor; conCuota: boolean; mes: string; afuera: number }) {
+  const plan = inf.plan ?? 'Reserva';
+  const tope = inf.topePlan ?? TOPES[plan];
+  return (
+    <div className="tv col-rel vi-sin" data-vi="sin-compras">
+      <h3 className="tv-t vi-balance">{conCuota ? 'Tu cava empieza a sumar con tu primera compra.' : 'Tu cava suma valor con las compras del club.'}</h3>
+      <p className="col-rel-txt">{conCuota
+        ? `Cuando entren tus vinos de ${mes}, acá vas a ver lo que costaron, lo que ahorraste y lo que suma la guarda.`
+        : 'Las botellas que cargás vos no tienen precio. Lo que compra el club, sí: acá vas a ver lo que costó, lo que ahorraste y lo que suma la guarda.'}</p>
+      {conCuota
+        ? <p className="tv-afuera vi-sin-plan" data-vi="plan">Tu plan {plan}: hasta {tope} % de descuento sobre el precio de bodega.</p>
+        : <BotonEmpezar />}
+      {afuera >= 20 && (
+        <p className="tv-afuera vi-sin-afuera" data-vi="afuera">
+          Tus {fmtN(afuera)} botellas de afuera no tienen precio cargado · <a href={urlRelevamiento(afuera)} target="_blank" rel="noopener noreferrer">Pedir relevamiento</a>
+        </p>
+      )}
+    </div>
+  );
+}
+
+// comprasClub: botellas compradas por el club en la cava (null mientras no se sabe); mesesCompras: en cuántos meses compró;
+// afueraTodas: botellas de afuera en guarda (para la tarjeta sin compras); mes: el mes en que arranca la cuenta ({mes} del socio nuevo)
+export default function PantallaValor({ afuera, comprasClub = 1, mesesCompras = 2, afueraTodas = 0, mes = '' }: {
+  nombre: string; afuera: number; comprasClub?: number | null; mesesCompras?: number; afueraTodas?: number; mes?: string;
+}) {
   const m = useMontos();
   const datos = m.estado === 'listo' ? m.datos : null;
   const inf = datos?.informe ?? null;
@@ -159,8 +188,11 @@ export default function PantallaValor({ afuera }: { nombre: string; afuera: numb
   useEffect(() => { if (hito > 0 && leerHito(email, ses.cavaId) === null) guardarHito(email, ses.cavaId, hito); }, [hito, email, ses.cavaId]);
   // los bloques que corresponden (con sus mínimos), en orden; las bandas alternan desde la primera
   const bloques: ReactNode[] = [];
-  if (datos && inf) {
-    bloques.push(<ValorHoy key="h" afuera={afuera} grupal={grupal && datos.cava.miembros > 1}
+  const sinCompras = !!datos && !!inf && comprasClub === 0;
+  if (sinCompras) bloques.push(<SinCompras key="s" inf={inf!} conCuota={inf!.presupuestoMes != null} mes={mes} afuera={afueraTodas} />);
+  else if (datos && inf && comprasClub !== null) {
+    // con compras en un solo mes, el gráfico sería una línea plana: aparece desde el segundo mes con compras
+    bloques.push(<ValorHoy key="h" afuera={afuera} grupal={grupal && datos.cava.miembros > 1} sinGrafico={mesesCompras < 2}
       aviso={hito > 0 && saved !== null && hito > saved && !cerrado ? (
         <AvisoSeccion a={{ rotulo: 'VALOR DE LA CAVA', titulo: `¡Tu cava pasó los ${hitoTxt(hito)}!`, dato: 'valor' }}
           onCerrar={() => { guardarHito(email, ses.cavaId, hito); setCerrado(true); }} />
@@ -179,7 +211,7 @@ export default function PantallaValor({ afuera }: { nombre: string; afuera: numb
         <section key={i} className={`banda ${banda(i)}`} data-banda={i + 1}><div className="banda-in">{b}</div></section>
       ))}
       {mensaje && <section className="banda banda-a" data-banda="1"><div className="banda-in"><p className="tnote">{mensaje}</p></div></section>}
-      {inf && (
+      {inf && !sinCompras && comprasClub !== null && (
         <section className={`banda ${banda(bloques.length)}`} data-banda={bloques.length + 1}>
           <div className="banda-in">
             <p className="tnote" data-vi="pie">El precio sugerido es el de bodega en dólares al momento de la compra. Lo que suma la guarda es una estimación, no un precio de venta.</p>

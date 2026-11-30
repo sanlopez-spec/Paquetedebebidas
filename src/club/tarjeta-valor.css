@@ -206,3 +206,14 @@
     border-left: 1px solid rgba(169,132,60,.22); }
   .vi-gr-x { top: 50%; transform: translateY(-50%); }
 }
+
+/* Valor de una cava sin compras del club: la tarjeta de "¿Cuánto vale tu cava hoy?"; el título no deja una palabra sola abajo */
+.vi-balance { text-wrap: balance; }
+.vi-sin { margin: 0; }
+.vi-sin .vi-gr-btn { display: inline-flex; }
+.vi-sin-plan { margin-top: 0; }
+.vi-sin-afuera { padding-top: 12px; border-top: 1px solid var(--card-linea, #CFC3AB); }
+/* con compras en un solo mes, sin el gráfico: la cuenta sola, a todo el ancho */
+.tv.tv-informe.tv-sin-graf { display: block; }
+.tv-sin-graf .tv-izq, .tv-sin-graf .tv-der > .tv-sep { display: none; }
+.tv-sin-graf .tv-der > .tv-filas { margin-top: 0; }

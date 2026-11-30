@@ -3384,7 +3384,9 @@ export default function ClubCava() {
         {SVG_SYMBOLS}
         {header}
         <PantallaValor nombre={cavaAct ? nombreCava(cavaAct) : profile.nombre}
-          afuera={ses.sesion && !esGrupo ? (ori?.enGuardaAfuera ?? 0) : 0} />
+          afuera={ses.sesion && !esGrupo ? (ori?.enGuardaAfuera ?? 0) : 0}
+          comprasClub={apiEstado === 'listo' ? comprasTotal : null} mesesCompras={comprasMeses.length}
+          afueraTodas={ori?.enGuardaAfuera ?? 0} mes={mesArranque} />
         {barra}
         {hojaCavasNodo}
       </div>

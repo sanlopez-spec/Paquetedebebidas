@@ -124,7 +124,7 @@ export function MontoGrande({ texto }: { texto: string }) {
   return <><span className="vi-usd" data-vi="usd">USD</span>{'\u00a0'}{texto.slice(4)}</>;
 }
 
-export function ValorHoy({ afuera = 0, grupal = false, aviso }: { afuera?: number; grupal?: boolean; aviso?: ReactNode }) {
+export function ValorHoy({ afuera = 0, grupal = false, aviso, sinGrafico = false }: { afuera?: number; grupal?: boolean; aviso?: ReactNode; sinGrafico?: boolean }) {
   const m = useMontos();
   const d = useDinero(true);
   const datos = m.estado === 'listo' ? m.datos : null;
@@ -161,10 +161,10 @@ export function ValorHoy({ afuera = 0, grupal = false, aviso }: { afuera?: numbe
           </div>
         )}
       </div>
-      <div className="tv tv-informe" data-tv="tarjeta" data-estado="socio">
+      <div className={'tv tv-informe' + (sinGrafico ? ' tv-sin-graf' : '')} data-tv="tarjeta" data-estado="socio">
         <div className="tv-izq">
-          {leyenda('tv-ley-cel')}
-          <Grafico inf={inf} conBoton />
+          {!sinGrafico && leyenda('tv-ley-cel')}
+          {!sinGrafico && <Grafico inf={inf} conBoton />}
         </div>
         <div className="tv-der">
         <div className="tv-sep" />
@@ -180,7 +180,7 @@ export function ValorHoy({ afuera = 0, grupal = false, aviso }: { afuera?: numbe
             Tus {afuera} botellas de afuera no tienen valor cargado · <a href={urlRelevamiento(afuera)} target="_blank" rel="noopener noreferrer">Pedir relevamiento</a>
           </p>
         )}
-        {leyenda('tv-ley-desk')}
+        {!sinGrafico && leyenda('tv-ley-desk')}
         </div>
       </div>
     </div>
