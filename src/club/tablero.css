@@ -1028,15 +1028,6 @@
 }
 .junta-mas { margin-top: 8px; font-size: 11.5px; color: #574B43; }
 
-/* ---- botón "+ Cargar consumo o botella" ---- */
-.btn-cargar {
-  display: block; width: 100%; min-height: 48px; margin-top: 12px;
-  background: var(--bordo); color: var(--crema); border: 0; border-radius: 24px;
-  font-family: "Archivo", sans-serif; font-size: 14.5px; font-weight: 600;
-  cursor: pointer; transition: background .15s;
-}
-.btn-cargar:hover { background: #561624; }
-
 /* ---- última compra + montos con candado ---- */
 .compra-card { padding: 13px 14px 14px; }
 .cc-rot {
@@ -1124,63 +1115,6 @@
   white-space: nowrap;
 }
 .appbar-item.on .appbar-lbl { font-weight: 700; }
-/* ---- panel "Cargar" (bottom sheet) ---- */
-.cargar-back {
-  position: fixed; inset: 0; z-index: 300;
-  background: rgba(36,19,24,.62);
-  display: flex; align-items: flex-end; justify-content: center;
-  animation: cargar-fondo 180ms ease forwards;
-}
-.cargar-sheet {
-  position: relative; width: min(520px, 100%); box-sizing: border-box;
-  background: var(--parchment-2); color: var(--ink);
-  border-radius: 18px 18px 0 0;
-  padding: 10px 18px calc(env(safe-area-inset-bottom, 0px) + 20px);
-  max-height: 86dvh; overflow-y: auto;
-  animation: cargar-sube 220ms ease-out forwards;
-}
-.cargar-handle {
-  width: 36px; height: 4px; border-radius: 2px; margin: 2px auto 10px;
-  background: rgba(36,19,24,.25);
-}
-.cargar-x {
-  position: absolute; top: 10px; right: 10px; width: 36px; height: 36px;
-  border-radius: 50%; background: var(--parchment); border: 1px solid var(--line-strong);
-  color: var(--ink); font-size: 14px; line-height: 1; cursor: pointer;
-}
-.cargar-x:hover { background: var(--parchment-2); }
-.cargar-t {
-  font-family: "Fraunces", serif; font-size: 19px; font-weight: 600;
-  color: var(--burgundy); padding-right: 42px; margin-bottom: 14px;
-}
-.cargar-opts { display: flex; flex-direction: column; gap: 10px; }
-.cargar-opt {
-  display: flex; align-items: flex-start; gap: 12px; min-height: 64px;
-  width: 100%; box-sizing: border-box; padding: 13px 14px; cursor: pointer;
-  background: var(--parchment); border: 1px solid var(--line-strong);
-  border-radius: 6px; font: inherit; color: inherit; text-align: left;
-  transition: border-color .12s, background .12s;
-}
-.cargar-opt:hover { border-color: var(--burgundy); background: var(--parchment-2); }
-.cargar-opt .co-ico { width: 26px; height: 26px; flex: none; color: var(--burgundy); margin-top: 1px; }
-.cargar-opt .co-txt { flex: 1; min-width: 0; }
-.cargar-opt .co-txt b {
-  display: block; font-family: "Fraunces", serif; font-size: 16px; font-weight: 600;
-}
-.cargar-opt .co-txt small {
-  display: block; margin-top: 3px; font-size: 12.5px; color: #6a4a4f; line-height: 1.4;
-}
-.cargar-aviso {
-  display: flex; align-items: center; gap: 9px; margin-top: 14px;
-  background: var(--ink); color: var(--parchment-2);
-  border-radius: 6px; padding: 12px 14px; font-size: 13px;
-}
-.cargar-aviso .lk { width: 17px; height: 17px; flex: none; color: var(--brass); }
-@keyframes cargar-fondo { from { opacity: 0; } to { opacity: 1; } }
-@keyframes cargar-sube { from { transform: translateY(16px); } to { transform: translateY(0); } }
-@media (prefers-reduced-motion: reduce) {
-  .cargar-back, .cargar-sheet { animation: none; }
-}
 /* ══ v2: ajustes del Inicio y pantalla "Valor de la cava" ═════════ */
 
 /* ---- la X del modal, dentro de la cabecera ---- */
@@ -2297,3 +2231,10 @@ button.ns-fila:focus-visible { outline: 2px solid #2A1A1E; outline-offset: 2px; 
 
 /* Compras arranca directo con su primera tarjeta: a 24 px de la cabecera (lo que antes ponía el número grande), igual que el aviso */
 .club-root[data-pantalla="compras"] .tshell > :first-child { margin-top: 24px; }
+
+/* "Tu cava en números" con una sola tarjeta: a todo el ancho */
+.num-una .num-card { width: 100%; }
+.num-una .num-sp { display: none; }
+/* la ficha de la cava personal en dos renglones: "Cava personal" y, debajo, el nombre del dueño (el mismo dorado chico en mayúsculas) */
+.tperfil.ficha-fila .pf-name.pf-dos { white-space: normal; }
+.pf-name.pf-dos small { display: block; margin: 2px 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

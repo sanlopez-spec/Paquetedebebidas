@@ -37,6 +37,7 @@ export interface CuotasInforme {
 }
 export interface ComprasInforme {
   meses: ComprasMes[];
+  saldoDesde?: string;   // AAAA-MM: desde cuándo corre la cuenta (un socio nuevo arranca ese mes)
   porMes: Record<string, { costo: number; sugerido: number }>;
   filasMes?: Record<string, { vino: string; anada: string; cant: number; costo: number; sug: number }[]>;   // por mes: un vino con un solo precio por botella (USD)
   ultimas: { vino: string; anada: string; bodega: string; cepa: string; botellas: number }[];

@@ -25,7 +25,6 @@ import './club.css';
 import './tablero.css';
 import cavaRaw from './data/cava-001.json';
 import { sumGuarda } from './data/cava-stats';
-import { lockScroll, unlockScroll } from './scroll-lock';
 const AdminPanel = lazy(() => import('./Admin'));   // Panel Admin: sólo lo baja quien entra a #admin
 
 // ── tipos ──────────────────────────────────────────────────────────
@@ -202,7 +201,7 @@ type SectionId = typeof PANTALLAS[number] | '';
 // ni desde algo que ya se desliza o se toca de costado, ni con una hoja abierta.
 const SWIPE_MIN = 60, SWIPE_MARGEN = 24;
 const SWIPE_AJENO = '.sec-back-bar, .bt-vistas-wrap, .bt-filtros-fila, .num-carrusel, .cc-pista, .cj-tira, .an-chart, .pb-chart, .mosaico, .ns-wrap, .pd-podio, .bt-hist, .bt-rango, input, select, textarea';
-const SWIPE_HOJA = '.bt-hoja-fondo, .bt-ficha-fondo, .cargar-back, .cepa-ficha, .det-panel, .pb-panel';
+const SWIPE_HOJA = '.bt-hoja-fondo, .bt-ficha-fondo, .cepa-ficha, .det-panel, .pb-panel';
 // Las que viven dentro de "Mi cava": con cualquiera de ellas abierta, el ítem
 // marcado en la barra de abajo es "Mi cava".
 const EN_MI_CAVA = new Set<string>(SECTIONS.map(s => s.id));
@@ -898,7 +897,7 @@ function TarjetaJuntada({ j, esGrupo, onVer }: {
     <div className="junta-caja">
     <Caja className={'tarjeta-clara junta' + (onVer ? ' junta-link' : '')}
       data-mes={j.mes} {...(onVer ? { type: 'button' as const, onClick: onVer } : {})}>
-      <div className={'junta-foto' + (conFoto ? ' con-foto' : '')}>
+      {esGrupo && <div className={'junta-foto' + (conFoto ? ' con-foto' : '')}>
         {conFoto ? (
           <img className="junta-img"
             src={`/api/juntada-foto?cava=${CAVA_CODIGO}&mes=${j.mes}`}
@@ -911,10 +910,10 @@ function TarjetaJuntada({ j, esGrupo, onVer }: {
           </>
         )}
         {onVer && <span className="junta-pill">Ver juntada ›</span>}
-      </div>
+      </div>}
       <div className="junta-cuerpo">
         <div className="junta-t">
-          {esGrupo ? 'Última juntada' : 'Último consumo'} · {mesLargo(j.mes)}
+          {esGrupo ? 'Última juntada' : 'Lo último que abriste'} · {mesLargo(j.mes)}
         </div>
         <div className="junta-sub">
           {fmtN(j.botellas)} {plural(j.botellas, 'vino abierto', 'vinos abiertos')}
@@ -2330,9 +2329,10 @@ function CarruselNumeros({ graficos, titulo = 'El club en números' }: { grafico
   }, [tocado, N]);
 
   const frenar = () => setTocado(true);
+  if (!N) return null;
 
   return (
-    <div className="num-wrap" data-tocado={tocado ? 'si' : 'no'}>
+    <div className={'num-wrap' + (N === 1 ? ' num-una' : '')} data-tocado={tocado ? 'si' : 'no'}>
       <div className="bloque-head">
         <h2 className="bloque-t">{titulo}</h2>
       </div>
@@ -2476,44 +2476,6 @@ function MesPorMesAnual({ meses, montoPorMes, filasMes }: {
   );
 }
 
-// ── panel "Cargar" (demo: no guarda nada) ──────────────────────────
-// `cargar-abierto` también lo lee el modal de /club para no cerrarse cuando
-// el "atrás" lo que tiene que cerrar es este panel.
-function PanelCargar({ onCerrar, onConsumo }: { onCerrar: () => void; onConsumo?: () => void }) {
-  const [aviso, setAviso] = useState(false);
-  const OPCIONES = [
-    { id: 'consumo', ico: 'nv-consumos', t: 'Un consumo',
-      d: 'Una botella de la cava que se abrió: puntaje, opinión y con qué se maridó.' },
-    { id: 'afuera', ico: 'ic-botella', t: 'Una botella de afuera',
-      d: 'Un regalo o una compra fuera del club. Queda catalogada en tu cava.' },
-  ];
-  return (
-    <div className="cargar-back cargar-abierto" onClick={onCerrar}>
-      <div className="cargar-sheet" role="dialog" aria-modal="true" aria-label="Cargar"
-        onClick={e => e.stopPropagation()}>
-        <div className="cargar-handle" aria-hidden="true" />
-        <button className="cargar-x" type="button" onClick={onCerrar} aria-label="Cerrar">✕</button>
-        <div className="cargar-t">¿Qué querés cargar?</div>
-        <div className="cargar-opts">
-          {OPCIONES.map(o => (
-            <button key={o.id} className="cargar-opt" type="button" data-opt={o.id}
-              onClick={() => (o.id === 'consumo' && onConsumo ? onConsumo() : setAviso(true))}>
-              <svg className="co-ico" aria-hidden="true"><use href={`#${o.ico}`} /></svg>
-              <span className="co-txt"><b>{o.t}</b><small>{o.d}</small></span>
-            </button>
-          ))}
-        </div>
-        {aviso && (
-          <div className="cargar-aviso" role="status">
-            <svg className="lk" aria-hidden="true"><use href="#lock" /></svg>
-            <span>Disponible para miembros del club</span>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
 // ── barra fija de abajo ────────────────────────────────────────────
 function BarraApp({ activo, ir }: {
   activo: string; ir: (s: SectionId) => void;
@@ -2607,40 +2569,6 @@ export default function ClubCava() {
     return () => clearTimeout(t);
   }, [section, ruta.detalle]);
 
-  // ── panel "Cargar" ──
-  // Se abre empujando una entrada de historia, así el "atrás" del celular lo
-  // cierra. Cerrarlo con la X o tocando afuera hace history.back(): el panel
-  // se cierra siempre en el popstate, de una sola manera.
-  const [cargarAbierto, setCargarAbierto] = useState(false);
-
-  function abrirCargar() {
-    if (cargarAbierto) return;
-    history.pushState({ cargarPanel: true }, '');
-    setCargarAbierto(true);
-  }
-  function cerrarCargar() {
-    if (!cargarAbierto) return;
-    history.back();
-  }
-
-  useEffect(() => {
-    if (!cargarAbierto) return;
-    lockScroll();
-    return unlockScroll;
-  }, [cargarAbierto]);
-
-  useEffect(() => {
-    if (!cargarAbierto) return;
-    function onPop() { setCargarAbierto(false); }
-    function onKey(e: KeyboardEvent) { if (e.key === 'Escape') history.back(); }
-    window.addEventListener('popstate', onPop);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('popstate', onPop);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [cargarAbierto]);
-
   type CavaPick = 'grupal' | 'individual';
   const [cava, setCava] = useState<CavaPick>('grupal');
 
@@ -2717,8 +2645,6 @@ export default function ClubCava() {
   }, [puntuarPend, jt.datos]);
   const programada = programadaDe(jt.datos);
   const armarJuntada = () => setHojaJt({ tipo: 'armar', j: programada });
-  const cargarConsumo = jt.datos?.puedeArmar ? armarJuntada
-    : jt.datos?.esDueno ? () => { setHojaJt({ tipo: 'abrir' }); } : undefined;
 
   // En la cava del club el JSON de respaldo entra SOLO si la API falla, nunca
   // mientras carga: si no, se ven los números viejos y un instante después saltan.
@@ -3043,7 +2969,7 @@ export default function ClubCava() {
       },
       geografia: {
         num: fmtN(apiStats?.regionesCount ?? paisCount), palabra: 'regiones',
-        sub: `${fmtN(apiStats?.bodegasCount ?? stats.bods)} bodegas de ${fmtN(apiStats?.paisesCount ?? paisCount)} países`,
+        sub: `${fmtN(apiStats?.bodegasCount ?? stats.bods)} bodegas de ${fmtN(apiStats?.paisesCount ?? paisCount)} ${plural(apiStats?.paisesCount ?? paisCount, 'país', 'países')}`,
       },
       anadas: {
         num: edadGuarda != null ? fmtN(edadGuarda, 1) : '—', palabra: 'edad prom.',
@@ -3076,6 +3002,55 @@ export default function ClubCava() {
   const vacia = !cargando && apiEstado === 'listo' && enGuardaTotal === 0 && cons.total === 0 && comprasTotal === 0;
   const primerConsumo = cava === 'grupal' ? apiData?.primerConsumo ?? null : null;
   const primeraEntrada = [...comprasMeses, ...otrasEntradas].map(e => e.mes).filter(Boolean).sort()[0] ?? null;
+
+  // ── montos reales (sólo con sesión) ──
+  const montos = useMontos();
+  const ori = apiData?.origen;
+  const sinCompras = !!ses.sesion && !!ori && ori.comprasClub === 0;
+
+  // ── socio nuevo: con cuota / solo catálogo, sin compras del club, y el mes en que arranca ──
+  // Todo esto es sólo con sesión y con los datos de la cava y de los montos ya cargados.
+  const mt = montos.estado === 'listo' ? montos.datos : null;
+  const datosSocio = !!ses.sesion && apiEstado === 'listo' && !!mt;
+  const conCuota = !!mt && mt.informe.presupuestoMes != null;
+  const soloCatalogo = datosSocio && !esGrupo && !conCuota;
+  const esDuenoInd = !!jt.datos?.individual && !!jt.datos.esDueno;
+  const mesHoyM = mt?.informe.mesEnCurso ?? '';
+  const saldoDesde = mt?.compras?.saldoDesde ?? '';
+  // {mes}: el de "Saldo desde" si todavía no llegó; si no, el mes en curso
+  const mesArranque = mesLargo(saldoDesde && saldoDesde > mesHoyM ? saldoDesde : mesHoyM).split(' ')[0];
+  const avisoPrimera = datosSocio && conCuota && comprasTotal === 0;
+  const primeraCompra = comprasMeses.length === 1 ? comprasMeses[0] : null;
+  const mesAntM = mesHoyM ? (() => { const [y, m] = mesHoyM.split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; })() : '';
+  const avisoLlegaron = datosSocio && !!primeraCompra && (primeraCompra.mes === mesHoyM || primeraCompra.mes === mesAntM) && !avCerrado('primeros-vinos');
+  const avisoPersonal = soloCatalogo && esDuenoInd && vacia;
+  const cargarBotella = () => setHojaJt({ tipo: 'cargar' });
+  const verCuales = () => {
+    goSection('compras');
+    window.setTimeout(() => document.querySelector('[data-cm="ultimo"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+  };
+  const avisoInicio = avisoPrimera ? (
+    <AvisoSeccion a={{ rotulo: 'TU PRIMERA COMPRA', titulo: `Estamos eligiendo tus vinos de ${mesArranque}.`, texto: 'Los compramos con tu cuota y entran solos a tu cava.', dato: 'primera-compra' }}
+      pie={esDuenoInd ? (enGuardaTotal > 0 ? (
+        <div className="av-pie" data-aviso="ya-hay">
+          <span className="av-pie-ok"><span className="compra-ok" aria-hidden="true">✓</span>Ya hay {fmtN(enGuardaTotal)} {plural(enGuardaTotal, 'botella', 'botellas')} en tu cava</span>
+          <button type="button" className="av-link" data-aviso="cargar-mas" onClick={cargarBotella}>Cargar más ›</button>
+        </div>
+      ) : (
+        <div className="av-pie av-pie-cargar" data-aviso="en-casa">
+          <span className="av-pie-txt"><b>¿Tenés vinos en casa?</b><span>Cargalos y tu cava arranca con todo lo tuyo.</span></span>
+          <button type="button" className="som-cta" data-aviso="cargar" onClick={cargarBotella}>+ Cargar botella</button>
+        </div>
+      )) : undefined} />
+  ) : avisoLlegaron && primeraCompra ? (
+    <AvisoSeccion a={{ rotulo: 'TU PRIMERA COMPRA', titulo: 'Llegaron tus primeros vinos.', boton: 'Ver cuáles', dato: 'primeros-vinos',
+      texto: `${fmtN(primeraCompra.botellas)} ${plural(primeraCompra.botellas, 'botella', 'botellas')} de ${mesLargo(primeraCompra.mes).split(' ')[0]} ${plural(primeraCompra.botellas, 'ya está', 'ya están')} en tu cava.` }}
+      onBoton={verCuales} onCerrar={() => avCerrar('primeros-vinos')} />
+  ) : avisoPersonal ? (
+    <AvisoSeccion a={{ rotulo: 'TU CAVA PERSONAL', titulo: 'Cargá los vinos que tenés en casa.', texto: 'Y te mostramos tu cava por cepa, región, añada y calidad.', boton: '+ Cargar botella', dato: 'cava-personal' }}
+      onBoton={cargarBotella} />
+  ) : null;
+
 
   // ── bloque "Mi cava": la grilla de 6 tarjetas ──
   const gridMiCava = (
@@ -3124,7 +3099,7 @@ export default function ClubCava() {
           <span className="sec-card-label">Consumos</span>
           <div className="sec-card-big"><b>{fmtN(cons.total)}</b> <span>abiertas</span></div>
           <div className="sec-card-sub">
-            {paisesCons != null ? `de ${fmtN(paisesCons)} países` : ''}
+            {paisesCons != null ? `de ${fmtN(paisesCons)} ${plural(paisesCons, 'país', 'países')}` : ''}
           </div>
           <span className="sec-card-pill">Ver ›</span>
         </button>
@@ -3137,6 +3112,9 @@ export default function ClubCava() {
   );
 
   // ── bloque "Compras" del Inicio ──
+  // la caja de "Estamos eligiendo…" / la barra del mes: nunca en solo catálogo (sin cuota no hay compras del club) ni mientras
+  // está el aviso "Tu primera compra" (dice lo mismo); en una cava vacía, sólo con cuota (como antes)
+  const cajaCompras = !soloCatalogo && !avisoPrimera && (!vacia || montos.estado === 'listo' && montos.datos.informe.presupuestoMes != null);
   const bloqueCompras = (
     <div className="bloque" data-bloque="compras">
       {/* sin título de bloque: la tarjeta de color es el título */}
@@ -3155,7 +3133,7 @@ export default function ClubCava() {
           <span className="sec-card-pill">Ver ›</span>
         </button>
       )}
-      <CajaCompras />
+      {cajaCompras && <CajaCompras />}
     </div>
   );
 
@@ -3197,8 +3175,6 @@ export default function ClubCava() {
     return g;
   }, [apiStats, apiData, cava, primeraEntrada]);
 
-  // ── montos reales (sólo con sesión) ──
-  const montos = useMontos();
   const dinero = useDinero();   // la cuota de la ficha del grupo: modo comercial, siempre en pesos
   const valoresBotella = useMemo(() => {
     if (montos.estado !== 'listo') return undefined;
@@ -3208,11 +3184,9 @@ export default function ClubCava() {
   }, [montos]);
 
   // ── bloque "Valor de la cava" + nota al pie ──
-  // Sin compras del club: con 20 o más botellas se ofrece el relevamiento; con menos, no hay tarjeta.
-  const ori = apiData?.origen;
-  const sinCompras = !!ses.sesion && !!ori && ori.comprasClub === 0;
+  // Sin compras del club: sólo en una cava solo catálogo con 20 o más botellas se ofrece el relevamiento; si no, no hay tarjeta.
   const bloqueValor = sinCompras ? (
-    ori.enGuarda >= 20 ? <TarjetaRelevamiento n={ori.enGuarda} /> : null
+    soloCatalogo && ori.enGuarda >= 20 ? <TarjetaRelevamiento n={ori.enGuarda} /> : null
   ) : (
     <>
       <TarjetaValor onVerInforme={() => goSection('valor')} />
@@ -3236,9 +3210,26 @@ export default function ClubCava() {
     return <Cabecera id="catalogo" color={COLOR_SEC.catalogo} numero={fmtN(bot)} unidad={plural(bot, 'botella', 'botellas')} sub="en guarda" datos={datos} />;
   })();
 
+  // las hojas de juntadas, abrir y cargar botella: en todas las pantallas (el Inicio también abre "+ Cargar botella")
+  const hojasJt = (<>
+      {hojaJt && jt.datos && cavaAct && (
+        hojaJt.tipo === 'armar' ? <HojaArmar cavaId={cavaAct.id} e={jt.datos} juntada={hojaJt.j} empezar={hojaJt.empezar} onCerrar={() => setHojaJt(null)}
+            onGuardado={nombre => { setHojaJt(null); recargarTodo(); setFocoJt({ nombre, n: Date.now() }); goSection('consumos'); }}
+            onBorrar={hojaJt.j ? () => setHojaJt({ tipo: 'borrar', j: hojaJt.j as JuntadaPriv }) : undefined}
+            catalogo={p => <CatalogoSeleccion rows={rows} cons={cons} cepas={apiData?.cepas?.lista} guarda={jt.datos?.guarda ?? []} usadas={p.usadas} onListo={p.onListo} onCerrar={p.onCerrar} />} />
+          : hojaJt.tipo === 'borrar' ? <HojaBorrar pj={hojaJt.j} onCerrar={() => setHojaJt(null)} onBorrada={() => { setHojaJt(null); recargarTodo(); }} />
+          : hojaJt.tipo === 'confirmados' ? <HojaConfirmados pj={hojaJt.j} e={jt.datos} onCerrar={() => setHojaJt(null)} />
+          : hojaJt.tipo === 'puntuar' ? <HojaPuntaje consumo={hojaJt.c} e={jt.datos} puedeVotar={hojaJt.pv} onCerrar={() => setHojaJt(null)} onGuardado={() => { setHojaJt(null); jt.recargar(); }} />
+          : hojaJt.tipo === 'deshacer' ? <HojaDeshacer consumo={hojaJt.c} onCerrar={() => setHojaJt(null)} onDeshecho={() => { setHojaJt(null); recargarTodo(); }} />
+          : hojaJt.tipo === 'galeria' ? <Galeria juntada={hojaJt.j} puedeElegir={hojaJt.j.puedeFotos} onCerrar={() => setHojaJt(null)} onCambio={jt.recargar} />
+          : hojaJt.tipo === 'cargar' ? <HojaCargar cavaId={cavaAct.id} grupal={!jt.datos?.individual} onCerrar={() => setHojaJt(null)} onCargada={() => { setHojaJt(null); recargarTodo(); recargarMontos(); }} />
+          : <HojaAbrir cavaId={cavaAct.id} e={jt.datos} inicial={hojaJt.inicial} onCerrar={() => setHojaJt(null)}
+              onAbierta={id => { setHojaJt(null); setDeshacerJt(id); recargarTodo(); }} />
+      )}
+  </>);
+
   const navActivo = section === '' ? '' : (EN_MI_CAVA.has(section) ? 'cava' : section);
   const barra = <BarraApp activo={navActivo} ir={goSection} />;
-  const panelCargar = cargarAbierto ? <PanelCargar onCerrar={cerrarCargar} onConsumo={cargarConsumo ? () => { cerrarCargar(); cargarConsumo(); goSection('consumos'); } : undefined} /> : null;
   // la lista de cavas (desde el selector de la cabecera o la franja del admin): en todas las pantallas
   const hojaCavasNodo = hojaCavas ? <HojaCavas ancla={anclaCavas} onCerrar={() => setHojaCavas(false)} /> : null;
 
@@ -3305,7 +3296,7 @@ export default function ClubCava() {
                 <div className="ficha-izq">
                   <AvatarCava cava={cavaAct} />
                   <div className="pf-main">
-                    <div className="pf-name">
+                    <div className={'pf-name' + (!esGrupo && cavaAct?.dueno ? ' pf-dos' : '')}>
                       {esGrupo ? (cavaAct ? nombreCava(cavaAct) : profile.nombre) : 'Cava personal'}{!esGrupo && cavaAct?.dueno && <small>{cavaAct.dueno}</small>}
                     </div>
                     {esGrupo && <div className="pf-meta">Cava grupal · desde {profile.fundado}</div>}
@@ -3330,59 +3321,29 @@ export default function ClubCava() {
                 )}
               </div>
 
-              {vacia ? <EstadoVacio /> : <CarruselNumeros graficos={graficos} titulo={esGrupo ? 'El club en números' : 'Tu cava en números'} />}
+              {avisoInicio && <div className="av-inicio">{avisoInicio}</div>}
+              {!vacia && <CarruselNumeros graficos={graficos} titulo={esGrupo ? 'El club en números' : 'Tu cava en números'} />}
             </div>
           </section>
 
-          {vacia ? (
-            <>
-              <section className="banda banda-b" data-banda="3">
-                <div className="banda-in">
-                  <button className="btn-cargar" type="button" onClick={abrirCargar}>+ Cargar consumo o botella</button>
-                </div>
-              </section>
-              {montos.estado === 'listo' && montos.datos.informe.presupuestoMes != null && (
-                <section className="banda banda-a" data-banda="4">
-                  <div className="banda-in">{bloqueCompras}</div>
-                </section>
-              )}
-            </>
-          ) : (
-            <>
-              {/* 2 — Mi cava */}
-              <section className="banda banda-b" data-banda="2">
-                <div className="banda-in">{bloqueMiCava}</div>
-              </section>
-
-              {/* 3 — Consumos */}
-              <section className="banda banda-a" data-banda="3">
-                <div className="banda-in">{bloqueConsumos}</div>
-              </section>
-
-              {/* 4 — Compras */}
-              <section className="banda banda-b" data-banda="4">
-                <div className="banda-in">{bloqueCompras}</div>
-              </section>
-
-              {/* 5 — Valor de la cava */}
-              {bloqueValor && (
-                <section className="banda banda-a" data-banda="5">
-                  <div className="banda-in">{bloqueValor}</div>
-                </section>
-              )}
-            </>
-          )}
-          {/* la línea del dólar, una sola vez, debajo del último bloque (la banda sigue la alternancia de colores) */}
-          {montos.estado === 'listo' && (
-            <section className={'banda inicio-dolar ' + ((vacia ? (montos.datos.informe.presupuestoMes != null) : !!bloqueValor) ? 'banda-b' : 'banda-a')} data-banda="dolar">
-              <div className="banda-in"><LineaDolar /></div>
+          {/* el resto, en bandas que alternan colores; un bloque sin nada no lleva banda */}
+          {[
+            !vacia && { k: '2', nodo: bloqueMiCava },
+            !vacia && (cons.total > 0 || !!juntada) && { k: '3', nodo: bloqueConsumos },
+            (comprasTotal > 0 && !vacia || cajaCompras) && { k: '4', nodo: bloqueCompras },
+            !vacia && !!bloqueValor && { k: '5', nodo: bloqueValor },
+            // la línea del dólar, una sola vez, debajo del último bloque: sólo si la pantalla muestra algún monto
+            montos.estado === 'listo' && (!soloCatalogo || !sinCompras) && { k: 'dolar', nodo: <LineaDolar /> },
+          ].filter((x): x is { k: string; nodo: React.ReactElement } => !!x).map((x, i) => (
+            <section key={x.k} className={'banda ' + (x.k === 'dolar' ? 'inicio-dolar ' : '') + (i % 2 === 0 ? 'banda-b' : 'banda-a')} data-banda={x.k}>
+              <div className="banda-in">{x.nodo}</div>
             </section>
-          )}
+          ))}
         </div>
 
         {barra}
-        {panelCargar}
         {hojaCavasNodo}
+        {hojasJt}
       </div>
     );
   }
@@ -3398,7 +3359,6 @@ export default function ClubCava() {
         <PantallaValor nombre={cavaAct ? nombreCava(cavaAct) : profile.nombre}
           afuera={ses.sesion && !esGrupo ? (ori?.enGuardaAfuera ?? 0) : 0} />
         {barra}
-        {panelCargar}
         {hojaCavasNodo}
       </div>
     );
@@ -3418,7 +3378,6 @@ export default function ClubCava() {
         {secBar}
         <div className="tshell"><div className="tpanel"><EstadoVacio /></div></div>
         {barra}
-        {panelCargar}
         {hojaCavasNodo}
       </div>
     );
@@ -3894,23 +3853,9 @@ export default function ClubCava() {
       </div>
 
       {barra}
-      {panelCargar}
       {hojaCavasNodo}
 
-      {hojaJt && jt.datos && cavaAct && (
-        hojaJt.tipo === 'armar' ? <HojaArmar cavaId={cavaAct.id} e={jt.datos} juntada={hojaJt.j} empezar={hojaJt.empezar} onCerrar={() => setHojaJt(null)}
-            onGuardado={nombre => { setHojaJt(null); recargarTodo(); setFocoJt({ nombre, n: Date.now() }); goSection('consumos'); }}
-            onBorrar={hojaJt.j ? () => setHojaJt({ tipo: 'borrar', j: hojaJt.j as JuntadaPriv }) : undefined}
-            catalogo={p => <CatalogoSeleccion rows={rows} cons={cons} cepas={apiData?.cepas?.lista} guarda={jt.datos?.guarda ?? []} usadas={p.usadas} onListo={p.onListo} onCerrar={p.onCerrar} />} />
-          : hojaJt.tipo === 'borrar' ? <HojaBorrar pj={hojaJt.j} onCerrar={() => setHojaJt(null)} onBorrada={() => { setHojaJt(null); recargarTodo(); }} />
-          : hojaJt.tipo === 'confirmados' ? <HojaConfirmados pj={hojaJt.j} e={jt.datos} onCerrar={() => setHojaJt(null)} />
-          : hojaJt.tipo === 'puntuar' ? <HojaPuntaje consumo={hojaJt.c} e={jt.datos} puedeVotar={hojaJt.pv} onCerrar={() => setHojaJt(null)} onGuardado={() => { setHojaJt(null); jt.recargar(); }} />
-          : hojaJt.tipo === 'deshacer' ? <HojaDeshacer consumo={hojaJt.c} onCerrar={() => setHojaJt(null)} onDeshecho={() => { setHojaJt(null); recargarTodo(); }} />
-          : hojaJt.tipo === 'galeria' ? <Galeria juntada={hojaJt.j} puedeElegir={hojaJt.j.puedeFotos} onCerrar={() => setHojaJt(null)} onCambio={jt.recargar} />
-          : hojaJt.tipo === 'cargar' ? <HojaCargar cavaId={cavaAct.id} grupal={!jt.datos?.individual} onCerrar={() => setHojaJt(null)} onCargada={() => { setHojaJt(null); recargarTodo(); recargarMontos(); }} />
-          : <HojaAbrir cavaId={cavaAct.id} e={jt.datos} inicial={hojaJt.inicial} onCerrar={() => setHojaJt(null)}
-              onAbierta={id => { setHojaJt(null); setDeshacerJt(id); recargarTodo(); }} />
-      )}
+      {hojasJt}
       {deshacerJt && <AvisoDeshacer consumo={deshacerJt} onDeshecho={recargarTodo} onPuntuar={() => { setPuntuarPend(deshacerJt); setDeshacerJt(null); }} onFin={() => setDeshacerJt(null)} />}
 
       {fichaCol && (

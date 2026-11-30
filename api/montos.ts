@@ -164,7 +164,7 @@ export default async function handler(req: any, res: any) {
     const dolar = await getDolarDelMes().catch(e => { console.error('[api/montos] dolar', String(e).slice(0, 200)); return null; });
     return res.status(200).json({
       dolar, compraDe, posiciones, fueraDelClub, consumos,
-      compras: { ...compras, cuotas }, informe: { ...informe, plan: planCava, topePlan: TOPE_PLAN[planCava], presupuestoMes: Number.isFinite(cuota) ? cuota : null, tuParte: { valorCava: Math.round(informe.valorCava / miembros), compras: Math.round(informe.compras / miembros) } }, moneda: 'USD', cava: { id: cava.id, nombre: cava.nombre, tipo: cava.tipo, miembros }, esAdmin: u.admin,
+      compras: { ...compras, cuotas, saldoDesde: String(cf[FLD.cSaldoDesde] ?? '').slice(0, 7) }, informe: { ...informe, plan: planCava, topePlan: TOPE_PLAN[planCava], presupuestoMes: Number.isFinite(cuota) ? cuota : null, tuParte: { valorCava: Math.round(informe.valorCava / miembros), compras: Math.round(informe.compras / miembros) } }, moneda: 'USD', cava: { id: cava.id, nombre: cava.nombre, tipo: cava.tipo, miembros }, esAdmin: u.admin,
       total: redondear(total), tuParte: redondear(parte(total)),
       porEtiqueta: Object.fromEntries(Object.entries(porEtiqueta).map(([k, m]) => [k, redondear(m)])),
     });

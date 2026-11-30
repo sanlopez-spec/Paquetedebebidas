@@ -50,6 +50,8 @@
 
 .col-rel { margin: 10px 0 44px; }
 .col-rel-txt { margin: 10px 0 14px; font-size: 14px; line-height: 1.4; color: #5A4A40; }
-.col-rel-btn { display: inline-block; background: #6B1E2E; color: #fff; border-radius: 99px; padding: 10px 18px; font-size: 14px; font-weight: 600; text-decoration: none; }
+.col-rel-btn { display: inline-block; background: #6B1E2E; color: #FFF8EC; border-radius: 99px; padding: 10px 18px; font-size: 14px; font-weight: 600; text-decoration: none; }
 .tv-afuera { margin: 12px 0 0; font-size: 12px; color: #7A6A5E; }
 .tv-afuera a { color: #6B1E2E; text-decoration: underline; }
+/* "Pedir relevamiento" con letra crema: `.club-root a { color: inherit }` le ganaba (el mismo arreglo de .som-cta) */
+.club-root .col-rel-btn { color: #FFF8EC; }
