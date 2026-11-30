@@ -539,3 +539,5 @@
 .cs-cab .cs-cab-btn:hover { background: #561624; }
 .cj-pill-borde { border-color: #6B1E2E; color: #6B1E2E; }
 .cj-pill-borde:hover { background: rgba(107,30,46,.07); }
+/* Mi cava vacía (cava individual): la muestra de las 6 tarjetas con el ícono de Mi cava en bordó */
+.mc-bloq .cons-bloq-aviso .mc-ico { color: #6B1E2E; }

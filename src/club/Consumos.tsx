@@ -839,7 +839,8 @@ export default function Consumos({ datos, cargando, esGrupo, cepas, abrirFicha, 
   const unAnioTodo = aniosConConsumos.length === 1;
   const botonArmar = priv?.puedeArmar && armar
     ? <button type="button" className="jt-armar cs-cab-btn" data-jt="armar-juntada" onClick={armar}>+ Armar juntada</button> : null;
-  const botonAbrir = individual && priv?.esDueno && abrirBotella
+  // sin botellas en guarda no hay nada que abrir
+  const botonAbrir = individual && priv?.esDueno && abrirBotella && enGuarda > 0
     ? <button type="button" className="jt-armar cs-cab-btn" data-jt="abrir-botella" onClick={abrirBotella}>+ Abrir botella</button> : null;
   const cabParte = (titulo: string, boton: React.ReactNode) => (
     <div className="cs-cab" data-cons="cab-juntadas"><h2 className="cs-titulo">{titulo}</h2>{boton}</div>
@@ -1230,7 +1231,9 @@ export default function Consumos({ datos, cargando, esGrupo, cepas, abrirFicha, 
     <div className="cons-sec" data-cons="raiz" style={{ ['--sec-c' as string]: COLOR_CONS }}>
       {soloInforme ? null : individual && priv ? (<>
         {cabParte('Tus aperturas', botonAbrir)}
-        <ListadoIndividual e={priv} cavaTxt={acc?.cavaTxt ?? ''} onPuntuar={c => acc?.puntuar(c, priv.esDueno)} onAbrir={() => abrirBotella?.()} onDeshacer={c => acc?.deshacer(c)} sinBoton />
+        {enGuarda === 0 && !priv.individuales.length
+          ? <div className="cons-vacio" data-cons="vacio-individual"><svg aria-hidden="true"><use href="#nv-consumos" /></svg><span>Cuando tengas vinos en tu cava, anotá acá cada botella que abras y puntuala.</span></div>
+          : <ListadoIndividual e={priv} cavaTxt={acc?.cavaTxt ?? ''} onPuntuar={c => acc?.puntuar(c, priv.esDueno)} onAbrir={() => abrirBotella?.()} onDeshacer={c => acc?.deshacer(c)} sinBoton />}
       </>) : (<>
       {(() => {
         // vinos para puntuar en una juntada que la tarjeta no está mostrando (p. ej. porque hay una programada): el aviso lleva a esa juntada y se va solo

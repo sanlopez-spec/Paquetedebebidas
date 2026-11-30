@@ -3080,6 +3080,33 @@ export default function ClubCava() {
         ))}
       </div>
   );
+  const MUESTRA_MI_CAVA: Record<string, { num: string; palabra: string; sub: string }> = {
+    catalogo: { num: '48', palabra: 'botellas', sub: '31 etiquetas distintas' }, cepas: { num: '9', palabra: 'cepas', sub: '78% tintos' },
+    geografia: { num: '6', palabra: 'regiones', sub: '22 bodegas de 2 países' }, anadas: { num: '6,4', palabra: 'edad prom.', sub: 'añada promedio 2019' },
+    calidad: { num: '4,1', palabra: 'en Vivino', sub: '19 con 4,0 o más' }, colecciones: { num: '2', palabra: 'verticales', sub: '1 horizontal' },
+  };
+  const muestraMiCava = (
+    <div className="cons-bloq mc-bloq" data-cava="muestra">
+      <div className="cons-bloq-informe" aria-hidden="true" {...({ inert: '' } as object)}>
+        <div className="sum-cards">
+          {SUM_CARDS.map(c => (
+            <div key={c.id} className={`sec-card ${c.tema}`} style={{ background: COLOR_SEC[c.id] }}>
+              <span className="sec-card-label">{c.etiqueta}</span>
+              <div className="sec-card-big"><b>{MUESTRA_MI_CAVA[c.id].num}</b> <span>{MUESTRA_MI_CAVA[c.id].palabra}</span></div>
+              <div className="sec-card-sub">{MUESTRA_MI_CAVA[c.id].sub}</div>
+              <span className="sec-card-pill">Ver ›</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="cons-bloq-aviso" role="status">
+        <svg className="lk mc-ico" aria-hidden="true"><use href="#nv-cava" /></svg>
+        <b>Acá se arma tu cava</b>
+        <span>{conCuota ? `Tus vinos de ${mesArranque} entran solos. Si tenés vinos en casa, cargalos con «+ Cargar botella».`
+          : 'Cargá los vinos que tenés en casa con «+ Cargar botella» y acá vas a ver tus cepas, regiones, añadas y calidad.'}</span>
+      </div>
+    </div>
+  );
   const bloqueMiCava = (
     <div className="bloque" data-bloque="cava">
       <div className="bloque-head">
@@ -3369,8 +3396,10 @@ export default function ClubCava() {
     ? { 'data-sec': section, style: { '--sec-c': COLOR_SEC[section as keyof typeof COLOR_SEC] } as React.CSSProperties }
     : {};
 
-  // Cava sin botellas: cada sección (menos Compras, que tiene sus cuotas) muestra un estado vacío amable.
-  if (vacia && section !== 'compras') {
+  // Cava sin botellas: cada sección (menos Compras, que tiene sus cuotas) muestra un estado vacío amable. En una cava individual
+  // (con sesión), Mi cava y Consumos se arman igual: la muestra de Mi cava y la tarjeta vacía de Consumos.
+  const vaciaIndividual = vacia && !esGrupo && !!ses.sesion && (section === 'cava' || section === 'consumos');
+  if (vacia && section !== 'compras' && !vaciaIndividual) {
     return (
       <div className="club-root tablero-app" ref={rootRef} data-pantalla={section} {...atribSec}>
         {SVG_SYMBOLS}
@@ -3379,6 +3408,7 @@ export default function ClubCava() {
         <div className="tshell"><div className="tpanel"><EstadoVacio /></div></div>
         {barra}
         {hojaCavasNodo}
+        {hojasJt}
       </div>
     );
   }
@@ -3401,10 +3431,11 @@ export default function ClubCava() {
             {jt.datos?.individual && jt.datos.esDueno && (
               <div className="cs-cab" data-cava="cargar"><span /><button type="button" className="jt-armar cs-cab-btn" data-jt="cargar-botella" onClick={() => setHojaJt({ tipo: 'cargar' })}>+ Cargar botella</button></div>
             )}
-            {gridMiCava}
-            {ses.sesion && !!ses.cavaId && apiEstado === 'listo' && !!apiData && montos.estado !== 'cargando' && (
+            {vacia ? muestraMiCava : gridMiCava}
+            {/* el sommelier, desde 10 botellas en guarda; "¿Subimos tu presupuesto?", sólo si ya hay compras del club */}
+            {ses.sesion && !!ses.cavaId && apiEstado === 'listo' && !!apiData && montos.estado !== 'cargando' && enGuardaTotal >= 10 && (
               <Sommelier datos={apiData} cavaId={ses.cavaId}
-                individualConCuota={!!cavaAct && !esGrupal(cavaAct) && montos.estado === 'listo' && montos.datos.informe.presupuestoMes != null} />
+                individualConCuota={!!cavaAct && !esGrupal(cavaAct) && montos.estado === 'listo' && montos.datos.informe.presupuestoMes != null && comprasTotal > 0} />
             )}
           </div>
         )}
