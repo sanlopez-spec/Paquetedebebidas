@@ -3359,8 +3359,9 @@ export default function ClubCava() {
             !vacia && (cons.total > 0 || !!juntada) && { k: '3', nodo: bloqueConsumos },
             (comprasTotal > 0 && !vacia || cajaCompras) && { k: '4', nodo: bloqueCompras },
             !vacia && !!bloqueValor && { k: '5', nodo: bloqueValor },
-            // la línea del dólar, una sola vez, debajo del último bloque: sólo si la pantalla muestra algún monto
-            montos.estado === 'listo' && (!soloCatalogo || !sinCompras) && { k: 'dolar', nodo: <LineaDolar /> },
+            // la línea del dólar, una sola vez, debajo del último bloque: sólo si la pantalla muestra algún monto (la cuota de la ficha,
+            // la caja de Compras o la tarjeta de Valor)
+            montos.estado === 'listo' && ((!!cuotaFicha && apiEstado !== 'cargando') || cajaCompras || (!vacia && !!bloqueValor && !sinCompras)) && { k: 'dolar', nodo: <LineaDolar /> },
           ].filter((x): x is { k: string; nodo: React.ReactElement } => !!x).map((x, i) => (
             <section key={x.k} className={'banda ' + (x.k === 'dolar' ? 'inicio-dolar ' : '') + (i % 2 === 0 ? 'banda-b' : 'banda-a')} data-banda={x.k}>
               <div className="banda-in">{x.nodo}</div>

@@ -152,6 +152,7 @@
   .cm-cc .cm-barra { margin-top: 14px; }
 }
 /* el mes en curso todavía sin compras: debajo de "Para comprar", separado por la misma línea fina de la cuenta, la copa en dorado y el texto */
-.cc-elige { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; padding-top: 7px; border-top: 1px solid #FFF8EC44; font-size: 13px; color: #FFF8EC; }
-.cc-elige-copa { flex: none; width: 16px; height: 16px; color: #C9A35C; }
+/* en un celular de 320 px la frase no entra en un renglón: baja alineada con el texto, con la copa a la altura del primero */
+.cc-elige { display: flex; align-items: flex-start; gap: 8px; line-height: 1.35; margin: 2px 0 0; padding-top: 7px; border-top: 1px solid #FFF8EC44; font-size: 13px; color: #FFF8EC; }
+.cc-elige-copa { flex: none; width: 16px; height: 16px; margin-top: 1px; color: #C9A35C; }
 @media (min-width: 900px) { .cc-elige { grid-column: 1 / -1; margin-top: 14px; } }

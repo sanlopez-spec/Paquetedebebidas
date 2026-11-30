@@ -128,7 +128,7 @@ export function TarjetaMeses({ meses }: { meses: ComprasMes[] }) {
             : celda(`Saldo de ${nombreMes(mesDe(c.mes, -1))}`, conSigno(v.saldo ?? 0), (v.saldo ?? 0) < 0, false, 'saldo')}
           {celda('Para comprar', formatPesos(v.disp), v.disp < 0, true, 'para-comprar')}
           {eligiendo ? (
-            <p className="cc-elige" data-cm="eligiendo"><svg className="cc-elige-copa" aria-hidden="true"><use href="#nv-consumos" /></svg>Estamos eligiendo tus vinos de {mes}.</p>
+            <p className="cc-elige" data-cm="eligiendo"><svg className="cc-elige-copa" aria-hidden="true"><use href="#nv-consumos" /></svg><span>Estamos eligiendo tus vinos de {mes}.</span></p>
           ) : (<>
             {celda(`Comprado${pct !== null ? ` · ${pct} %` : ''}`, formatPesos(v.asignado), false, false, 'comprado')}
             {celda(`Pasa a ${nombreMes(mesDe(c.mes, 1))}`, esActual ? formatPesos(v.queda) : conSigno(v.queda), v.queda < 0, true, 'queda')}
