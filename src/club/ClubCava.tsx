@@ -19,7 +19,7 @@ import TarjetaValor from './TarjetaValor';
 import PantallaValor from './InformeValor';
 import SelectorFlechas from './SelectorFlechas';
 import { PiggyBank } from 'lucide-react';
-import { TarjetaMeses, BarraAsignado, progresoMes, BloqueCuotas, LoUltimoQueEntro, RegalosYAportes } from './Compras';
+import { TarjetaMeses, BarraAsignado, progresoMes, BloqueCuotas, LoUltimoQueEntro, RegalosYAportes, InvitacionClub } from './Compras';
 import { useLocation, useNavigate } from 'react-router';
 import './club.css';
 import './tablero.css';
@@ -3469,7 +3469,9 @@ export default function ClubCava() {
                   onCerrar={() => avCerrar(avisoC.clave)} />
               )}
 
-              {ci ? (
+              {/* solo catálogo: la invitación a que el club compre (y, abajo, la línea del dólar) */}
+              {ci && soloCatalogo && <InvitacionClub dolar={mt?.dolar?.valor ?? null} />}
+              {ci && soloCatalogo ? null : ci ? (
                 <>
                   {tieneCuota && ci.meses.length > 0 && <TarjetaMeses meses={ci.meses} />}
                   {tieneCuota && ci.cuotas && <BloqueCuotas c={ci.cuotas} grupal={esGrupal(montos.datos.cava)} />}
@@ -3488,10 +3490,11 @@ export default function ClubCava() {
                 </div>
               )}
 
-              {ci && <RegalosYAportes items={ci.regalos} onCargar={jt.datos && !jt.datos.individual && jt.datos.puedeArmar ? () => setHojaJt({ tipo: 'cargar' }) : undefined} />}
+              {/* regalos y aportes: sólo en cavas grupales (en una individual, lo que trae el socio está en Mi cava) */}
+              {ci && esGrupo && <RegalosYAportes items={ci.regalos} onCargar={jt.datos && !jt.datos.individual && jt.datos.puedeArmar ? () => setHojaJt({ tipo: 'cargar' }) : undefined} />}
               {/* la línea del dólar, una sola vez, al final de toda la pantalla */}
               {ci && <LineaDolar />}
-              {vacia && !tieneCuota && <div className="tpanel"><EstadoVacio /></div>}
+              {vacia && !tieneCuota && !soloCatalogo && <div className="tpanel"><EstadoVacio /></div>}
 
               {!ci && otrasTotal > 0 && (
                 <div className="tpanel" data-panel="otras">

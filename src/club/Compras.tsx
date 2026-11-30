@@ -1,7 +1,9 @@
 // Pantalla Compras para socios: tarjeta del mes (navegable), cuotas, lo último que entró, lo que compró el club y regalos.
 // Todos los montos y deudas vienen de /api/montos (sólo con sesión); sin sesión esta pantalla no se arma.
 import { useRef, useState } from 'react';
+import { MessageCircle } from 'lucide-react';
 import { formatMonto, formatPesos } from './montos';
+import { WA } from './Colecciones';
 import type { ComprasInforme, ComprasMes, CuotasInforme } from './montos';
 import SelectorFlechas from './SelectorFlechas';
 import './compras.css';
@@ -105,6 +107,8 @@ export function TarjetaMeses({ meses }: { meses: ComprasMes[] }) {
   const arranque = meses.find(m => m.arrastre)?.mes;
   const celda = (rot: string, monto: string, neg: boolean, tot = false, dato?: string) =>
     <div className={'cc-t' + (tot ? ' tot' : '')} data-cc={dato}><span>{rot}</span><b className={neg ? 'neg' : undefined}>{monto}</b></div>;
+  // el mes en curso todavía sin compras: la cuenta llega hasta "Para comprar" y, en lugar de Comprado, "Pasa a" y la barra, el renglón de la copa
+  const eligiendo = esActual && c.botellas === 0 && c.asignado === 0;
   const rotulo = `${esActual ? 'ESTE MES · ' : ''}${mes.toUpperCase()} ${c.mes.slice(0, 4)}${c.botellas > 0 ? ` · ${c.botellas} ${c.botellas === 1 ? 'BOTELLA' : 'BOTELLAS'}` : ''}`;
   return (
     <>
@@ -123,8 +127,12 @@ export function TarjetaMeses({ meses }: { meses: ComprasMes[] }) {
           {v.inicial !== null ? celda('Saldo inicial', conSigno(v.inicial), v.inicial < 0, false, 'saldo')
             : celda(`Saldo de ${nombreMes(mesDe(c.mes, -1))}`, conSigno(v.saldo ?? 0), (v.saldo ?? 0) < 0, false, 'saldo')}
           {celda('Para comprar', formatPesos(v.disp), v.disp < 0, true, 'para-comprar')}
-          {celda(`Comprado${pct !== null ? ` · ${pct} %` : ''}`, formatPesos(v.asignado), false, false, 'comprado')}
-          {celda(`Pasa a ${nombreMes(mesDe(c.mes, 1))}`, esActual ? formatPesos(v.queda) : conSigno(v.queda), v.queda < 0, true, 'queda')}
+          {eligiendo ? (
+            <p className="cc-elige" data-cm="eligiendo"><svg className="cc-elige-copa" aria-hidden="true"><use href="#nv-consumos" /></svg>Estamos eligiendo tus vinos de {mes}.</p>
+          ) : (<>
+            {celda(`Comprado${pct !== null ? ` · ${pct} %` : ''}`, formatPesos(v.asignado), false, false, 'comprado')}
+            {celda(`Pasa a ${nombreMes(mesDe(c.mes, 1))}`, esActual ? formatPesos(v.queda) : conSigno(v.queda), v.queda < 0, true, 'queda')}
+          </>)}
         </div>
       ) : (
         <div className="cc-cuenta cc-sola" data-cm="cuenta">
@@ -132,7 +140,7 @@ export function TarjetaMeses({ meses }: { meses: ComprasMes[] }) {
           <p className="cc-sin">{arranque ? `Sin cuenta corriente (arranca en ${nombreMes(arranque)} ${arranque.slice(0, 4)})` : 'Sin cuenta corriente'}</p>
         </div>
       )}
-      {c.arrastre && <BarraAsignado c={c} formato={pesosCentena} soloBarra />}
+      {c.arrastre && !eligiendo && <BarraAsignado c={c} formato={pesosCentena} soloBarra />}
     </div>
     </>
   );
@@ -235,6 +243,39 @@ export function RegalosYAportes({ items, onCargar }: { items: ComprasInforme['re
         </div>
       )}
       {hayMas && <button type="button" className="acc-todos" data-cm="regalos-ver" onClick={() => setTodos(t => !t)}>{todos ? 'Ver menos ›' : `Ver las ${total} ›`}</button>}
+    </div>
+  );
+}
+
+// Compras de una cava solo catálogo: la invitación a que el club compre por la persona, con la tarjeta oscura de la invitación a Gran
+// Reserva de Valor (.vi-gr). "desde" = USD 50 al dólar del mes, a la centena. Sin ×. "Quiero empezar" también va en Valor.
+export const MENSAJE_EMPEZAR = 'Hola Santiago, quiero que el club compre vinos para mi cava.';
+export const urlEmpezar = () => `https://wa.me/${WA}?text=${encodeURIComponent(MENSAJE_EMPEZAR)}`;
+export function BotonEmpezar() {
+  return (
+    <a className="vi-gr-btn" data-cm="empezar" href={urlEmpezar()} target="_blank" rel="noopener noreferrer">
+      <MessageCircle size={17} strokeWidth={2} aria-hidden="true" />Quiero empezar
+    </a>
+  );
+}
+export function InvitacionClub({ dolar }: { dolar: number | null }) {
+  const desde = dolar ? formatPesos(Math.round((50 * dolar) / 100) * 100) : 'USD 50';
+  return (
+    <div className="vi-gr" data-cm="invitacion">
+      <div className="vi-gr-izq">
+        <div className="vi-rot vi-gr-marca"><svg className="vi-gr-escudo" aria-hidden="true"><use href="#crest" /></svg>EL CLUB COMPRA POR VOS</div>
+        <div className="vi-big vi-gr-fila">
+          <span className="vi-gr-num"><small>desde</small><span className="tv-num" data-cm="desde">{desde}</span></span>
+          <div className="vi-der">
+            <span className="vi-menos vi-gr-t">por mes, en vinos a precio de club</span>
+            <small className="vi-plan vi-gr-s">Los elegimos, los compramos y los guardamos en esta cava.</small>
+          </div>
+        </div>
+      </div>
+      <div className="vi-gr-acc">
+        <BotonEmpezar />
+        <p className="vi-gr-letra">Vos elegís cuánto poner por mes.</p>
+      </div>
     </div>
   );
 }
