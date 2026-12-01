@@ -231,7 +231,7 @@ function PantallaLista({ ir, lista, error, recargar }: { ir: (h: string) => void
           <LineaDolar />
         </>
       )}
-      {nueva && lista && <HojaNuevaCava lista={lista} onCerrar={() => setNueva(false)} onCreada={id => { setNueva(false); recargar(); ir(`admin/${id}`); }} />}
+      {nueva && lista && <HojaNuevaCava lista={lista} onCerrar={() => setNueva(false)} onCreada={id => { setNueva(false); recargar(); ir(`admin/${id}`); }} onParcial={recargar} />}
     </div>
   );
 }
@@ -261,7 +261,7 @@ function SelectorPersona({ usuarios, valor, onChange, rotulo }: { usuarios: Pers
 const vacioC = (rol = 'Miembro'): Candidato => ({ nombre: '', email: '', telefono: '', rol });
 const pedidoPersona = (c: Candidato) => c.id ? { id: c.id, rol: c.rol } : { nuevo: { nombre: c.nombre, email: c.email, telefono: c.telefono }, rol: c.rol };
 
-function HojaNuevaCava({ lista, onCerrar, onCreada }: { lista: Lista; onCerrar: () => void; onCreada: (id: string) => void }) {
+function HojaNuevaCava({ lista, onCerrar, onCreada, onParcial }: { lista: Lista; onCerrar: () => void; onCreada: (id: string) => void; onParcial: () => void }) {
   const hoy = lista.mesHoy;
   const [tipo, setTipo] = useState<Tipo>('individual');
   const [nombre, setNombre] = useState('');
@@ -269,12 +269,15 @@ function HojaNuevaCava({ lista, onCerrar, onCreada }: { lista: Lista; onCerrar: 
   const [cdesde, setCdesde] = useState(hoy), [sdesde, setSdesde] = useState(hoy), [sinicial, setSinicial] = useState('0');
   const [titular, setTitular] = useState<Candidato>(vacioC('Titular'));
   const [socios, setSocios] = useState<Candidato[]>([vacioC('Presidente')]);
+  const [personales, setPersonales] = useState(true);
   const cuotaN = enteroODecimal(cuota);
   const { trabajando, error, enviar } = useEnvio(async () => {
     const base = { tipo, fundacion: fund, cuotasDesde: cdesde, saldoDesde: sdesde, saldoInicial: enteroODecimal(sinicial) || 0, ...(tipo === 'catalogo' ? {} : { cuotaUsd: cuotaN }) };
     const r = tipo === 'grupal'
-      ? await pedir<{ id: string }>('createCava', { ...base, nombre, socios: socios.map(pedidoPersona) })
-      : await pedir<{ id: string }>('createCava', { ...base, titular: pedidoPersona({ ...titular, nombre: titular.id ? titular.nombre : (titular.nombre || nombre) }) });
+      ? await pedir<{ id: string; numero: string; avisoPersonal?: string }>('createCava', { ...base, nombre, socios: socios.map(pedidoPersona), personales })
+      : await pedir<{ id: string; numero: string; avisoPersonal?: string }>('createCava', { ...base, titular: pedidoPersona({ ...titular, nombre: titular.id ? titular.nombre : (titular.nombre || nombre) }) });
+    // la grupal se creó aunque falle alguna cava personal: la lista se actualiza y el aviso queda en la hoja
+    if (r.avisoPersonal) { onParcial(); throw new Error(`La cava ${r.numero} se creó. ${r.avisoPersonal}`); }
     onCreada(r.id);
   });
   const plan = tipo !== 'catalogo' && cuotaN > 0 ? `Plan ${planDe(cuotaN)}` : '';
@@ -310,6 +313,7 @@ function HojaNuevaCava({ lista, onCerrar, onCreada }: { lista: Lista; onCerrar: 
               </div>
             ))}
             <button type="button" className="ses-link adm-sumar" onClick={() => setSocios(x => [...x, vacioC()])}>+ Sumar otro socio</button>
+            <CasillaPersonal rotulo="Abrir la cava personal de cada socio (solo catálogo)" valor={personales} onChange={setPersonales} />
           </>
         )}
         <Guardar trabajando={trabajando} error={error} texto="Crear cava" />
@@ -530,7 +534,7 @@ function PantallaFicha({ id, recargarLista, volver }: { id: string; recargarList
       {hoja?.t === 'config' && <HojaConfig f={f} onCerrar={() => setHoja(null)} onGuardado={d => { guardado(d); setHoja(null); }} />}
       {hoja?.t === 'notas' && <HojaNotas f={f} onCerrar={() => setHoja(null)} onGuardado={d => { guardado(d); setHoja(null); }} />}
       {hoja?.t === 'socio' && <HojaSocio f={f} s={hoja.s} onCerrar={() => setHoja(null)} onGuardado={d => { guardado(d); setHoja(null); }} />}
-      {hoja?.t === 'sumar' && <HojaSumar f={f} onCerrar={() => setHoja(null)} onGuardado={d => { guardado(d); setHoja(null); }} />}
+      {hoja?.t === 'sumar' && <HojaSumar f={f} onCerrar={() => setHoja(null)} onGuardado={d => { guardado(d); setHoja(null); }} onParcial={guardado} />}
       {hoja?.t === 'guarda' && <HojaGuarda f={f} mes={hoja.mes} onCerrar={() => setHoja(null)} onGuardado={d => { guardado(d); setHoja(null); }} />}
       {hoja?.t === 'pago' && <HojaPago f={f} onCerrar={() => setHoja(null)} onGuardado={d => { guardado(d); setHoja(null); }} />}
     </div>
@@ -596,16 +600,32 @@ function HojaSocio({ f, s, onCerrar, onGuardado }: { f: Ficha; s: Socio; onCerra
     </Hoja>
   );
 }
-function HojaSumar({ f, onCerrar, onGuardado }: { f: Ficha; onCerrar: () => void; onGuardado: (d: Ficha) => void }) {
+// la casilla de la cava personal (solo catálogo) que se abre sola al sumar a una grupal
+function CasillaPersonal({ rotulo, valor, onChange }: { rotulo: string; valor: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="adm-campo" data-adm="casilla-personal">
+      <label className="adm-check"><input type="checkbox" checked={valor} onChange={e => onChange(e.target.checked)} /> {rotulo}</label>
+      <small className="adm-gris adm-revisar">Si ya tiene una, no se abre otra.</small>
+    </div>
+  );
+}
+function HojaSumar({ f, onCerrar, onGuardado, onParcial }: { f: Ficha; onCerrar: () => void; onGuardado: (d: Ficha) => void; onParcial: (d: Ficha) => void }) {
   const [p, setP] = useState<Candidato>(vacioC());
+  const [personal, setPersonal] = useState(true);
   const ya = new Set(f.cava.socios.map(s => s.id));
-  const { trabajando, error, enviar } = useEnvio(async () => onGuardado(await pedir<Ficha>('addSocio',
-    p.id ? { cava: f.cava.id, usuario: p.id, rol: p.rol } : { cava: f.cava.id, nuevo: { nombre: p.nombre, email: p.email, telefono: p.telefono }, rol: p.rol })));
+  const { trabajando, error, enviar } = useEnvio(async () => {
+    const r = await pedir<Ficha & { avisoPersonal?: string }>('addSocio',
+      { ...(p.id ? { usuario: p.id } : { nuevo: { nombre: p.nombre, email: p.email, telefono: p.telefono } }), cava: f.cava.id, rol: p.rol, personal });
+    // si no se pudo abrir la cava personal, el socio igual quedó: se actualiza la ficha de atrás y el aviso queda en la hoja
+    if (r.avisoPersonal) { onParcial(r); throw new Error(r.avisoPersonal); }
+    onGuardado(r);
+  });
   return (
     <Hoja titulo="Sumar socio" onCerrar={onCerrar}>
       <form className="ses-form" onSubmit={enviar}>
         <SelectorPersona usuarios={f.usuarios.filter(u => !ya.has(u.id))} valor={p} onChange={setP} rotulo="Socio" />
         <Campo rotulo="Rol"><select className="ses-input" value={p.rol} onChange={e => setP({ ...p, rol: e.target.value })}><option value="Miembro">Socio</option><option value="Presidente">Presidente</option></select></Campo>
+        <CasillaPersonal rotulo="Abrirle su cava personal (solo catálogo)" valor={personal} onChange={setPersonal} />
         <Guardar trabajando={trabajando} error={error} texto="Sumar" />
       </form>
     </Hoja>

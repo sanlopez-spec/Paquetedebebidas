@@ -103,6 +103,28 @@ async function nuevoUsuario(n: any, b: Base): Promise<string> {
   return u.id;
 }
 
+// ── la cava personal (solo catálogo) de cada socio de una grupal ──
+// "Tiene cava personal": es titular de alguna cava que no es grupal (con cuota o sin cuota).
+const tienePersonal = (b: Base, uid: string) => b.cavas.some(c => c.tipo !== 'grupal' && c.socios.some(s => s.id === uid));
+// A cada persona sin cava personal le abre una igual a "+ Nueva cava" → Solo catálogo: "Cava #NNN" con el número que sigue (desde `desde`,
+// en el orden recibido), Individual, sin cuota ni saldo, Fundación el día 1 del mes en curso y la persona como titular. Si una falla, se
+// corta ahí y devuelve el aviso (lo que ya se creó queda).
+async function abrirPersonales(b: Base, uids: string[], desde: number): Promise<string | null> {
+  let n = desde;
+  for (const uid of uids.filter((u, i) => uids.indexOf(u) === i && !tienePersonal(b, u))) {
+    const num = rotuloNumero(n);
+    try {
+      await escribir(TBL.cavas, 'POST', [{ fields: { [FLD.cNombre]: `Cava ${num}`, [FLD.cTipo]: 'Individual', [P.cFundacion]: diaUno(b.mesHoy), [FLD.cUsuario]: [uid] } }]);
+      n++;
+    } catch (e) {
+      console.error('[api/admin-cavas] cava personal', String(e).slice(0, 300));
+      const nombre = b.usuarios.find(u => u.id === uid)?.nombre || 'un socio';
+      return `No pudimos abrir la cava personal de ${nombre}: abrila a mano con «+ Nueva cava» → Solo catálogo.`;
+    }
+  }
+  return null;
+}
+
 async function addSocio(d: any) {
   const cavaId = rec(d.cava, 'la cava');
   const b = await cargarBase();
@@ -113,7 +135,9 @@ async function addSocio(d: any) {
   if (c.socios.some(s => s.id === uid)) throw new Mal('Esa persona ya es socia de la cava.');
   const nombre = b.usuarios.find(u => u.id === uid)?.nombre ?? '';
   await escribir(TBL.membresias, 'POST', [{ fields: { [P.mEtiqueta]: `${primerNombre(nombre)} · ${c.numero}`, [FLD.mUsuario]: [uid], [FLD.mGrupo]: [c.grupoId], [FLD.mRol]: rol, [FLD.mDesde]: b.hoy.slice(0, 7) + '-01' } }]);
-  return detalle(cavaId);
+  // con la casilla tildada: su cava personal, si no tiene (si falla, la membresía igual queda y el aviso vuelve con la ficha)
+  const aviso = d.personal === true ? await abrirPersonales(b, [uid], b.numeroSiguiente) : null;
+  return { ...(await detalle(cavaId)), ...(aviso ? { avisoPersonal: aviso } : {}) };
 }
 
 async function upsertGuarda(d: any) {
@@ -203,7 +227,9 @@ async function createCava(d: any) {
       [FLD.mRol]: entradas[i].rol, [FLD.mDesde]: diaUno(fund) } })));
     await escribir(T_GUARDA, 'POST', [{ fields: { [P.xMes]: b.mesHoy, [P.xCava]: [cava.id], [P.xGuarda]: 0 } }]);
   }
-  return { id: cava.id, numero: num };
+  // grupal con la casilla tildada: la cava personal de cada socio que no tiene, con los números que siguen al de la grupal
+  const aviso = tipo === 'grupal' && d.personales === true ? await abrirPersonales(b, ids, b.numeroSiguiente + 1) : null;
+  return { id: cava.id, numero: num, ...(aviso ? { avisoPersonal: aviso } : {}) };
 }
 
 export default async function handler(req: any, res: any) {
