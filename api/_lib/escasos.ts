@@ -5,6 +5,7 @@
 // pendientes juntos. Después de mandar se marca "Mail de vino escaso" con la fecha de hoy (Argentina); si Resend no pudo mandar ninguno de
 // esa cava, no se marca (sale al día siguiente). Como sólo manda lo pendiente y lo marca, llamarlo de más no repite nada.
 // La prueba manda el mail como saldría hoy (mandados o no) sólo al mail del Admin, con "PRUEBA · " en el asunto, y no marca nada.
+import { hoyAR } from './hoy.js';
 import { FLD, TBL, listar, mandarMailsConIds } from './sesion.js';
 import { escribir } from './panel.js';
 import { destinatarios } from './destinatarios.js';
@@ -17,12 +18,6 @@ const APP = () => (process.env.APP_URL || 'https://edb.com.ar').replace(/\/$/, '
 const txt = (v: any): string => String(Array.isArray(v) ? v[0] ?? '' : v?.name ?? v ?? '').trim();
 const num = (v: any) => Number(Array.isArray(v) ? v[0] : v) || 0;
 
-// hoy en Argentina: AAAA-MM-DD
-export function hoyAR(): string {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit' })
-    .formatToParts(new Date()).map(x => [x.type, x.value]));
-  return `${p.year}-${p.month}-${p.day}`;
-}
 export const mesAnteriorDe = (ym: string) => { const [y, m] = ym.split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; };
 export const esEscaso = (v: number) => v >= VIVINO_ESCASO - 1e-9;
 // la botella entra en la ventana del mail: Compra club, 4,7 o más, ingresó el mes en curso o el anterior

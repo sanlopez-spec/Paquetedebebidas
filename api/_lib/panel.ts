@@ -2,6 +2,7 @@
 // Presupuesto del mes y deuda por socio salen de las MISMAS funciones que usa la pantalla Compras (valor.ts):
 // calcularCompras y calcularCuotas. Acá sólo se arma la entrada y se pasan los montos a pesos.
 // Vive en _lib para que Vercel no lo cuente como función.
+import { hoyAR } from './hoy.js';
 import { BASE_ID, FLD, TBL, listar } from './sesion.js';
 import { calcularCompras, calcularCuotas, dolarDe, pesosDelMes, type FilaBotella, type FilaGuarda, type InformeCuotas, type MiembroCuota, type PagoCuota, type PlanPesos } from './valor.js';
 import { dolaresPorMes, getDolarDelMes, type DolarMes } from './dolar.js';
@@ -67,7 +68,7 @@ export interface Base {
 }
 
 export async function cargarBase(): Promise<Base> {
-  const hoy = new Date().toISOString().slice(0, 10), mesHoy = hoy.slice(0, 7);
+  const hoy = hoyAR(), mesHoy = hoy.slice(0, 7);
   const dolar = await getDolarDelMes().catch(() => null);
   const cavasR = await listar(TBL.cavas, [FLD.cNombre, FLD.cTipo, FLD.cGrupo, FLD.cUsuario, FLD.cCuota, FLD.cSaldoInicial, FLD.cSaldoDesde, FLD.cCuotasDesde, P.cFundacion, P.cNotas]);
   const usuR = await listar(TBL.usuarios, [FLD.uNombre, FLD.uEmail, P.uTel, P.uNotas, FLD.uAdmin]);

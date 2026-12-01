@@ -64,7 +64,7 @@ export function estadoMes(c: ComprasMes, esActual: boolean, fmt: (usd: number) =
     ? (q >= 0
       ? `Sobró ${f(q)}${c.arrastre ? ` · pasa a ${sig}` : ''}`
       : `Se pasó ${f(-q)}${c.arrastre ? ` · se descuenta de ${sig}` : ''}`)
-    : sinCompras ? `Estamos eligiendo tus vinos de este mes.`
+    : sinCompras ? `Estamos eligiendo tus vinos de ${mes}.`
     : q < 0 ? `Se pasó ${f(-q)}` : `Faltan ${f(q)} · seguimos eligiendo`;   // el mes en curso todavía no pasa nada
   const pie = c.saldoAnterior !== null && saldo !== null && saldo !== 0 ? `${estado} · incluye ${conSigno(f, saldo)} de ${nombreMes(mesDe(c.mes, -1))}` : estado;
   return { pie, estado, sinCompras };
@@ -109,7 +109,7 @@ export function TarjetaMeses({ meses }: { meses: ComprasMes[] }) {
     <div className={'cc-t' + (tot ? ' tot' : '')} data-cc={dato}><span>{rot}</span><b className={neg ? 'neg' : undefined}>{monto}</b></div>;
   // el mes en curso todavía sin compras: la cuenta llega hasta "Para comprar" y, en lugar de Comprado, "Pasa a" y la barra, el renglón de la copa
   const eligiendo = esActual && c.botellas === 0 && c.asignado === 0;
-  const rotulo = `${esActual ? 'ESTE MES · ' : ''}${mes.toUpperCase()} ${c.mes.slice(0, 4)}${c.botellas > 0 ? ` · ${c.botellas} ${c.botellas === 1 ? 'BOTELLA' : 'BOTELLAS'}` : ''}`;
+  const rotulo = `${c.futuro ? 'TU PRIMER MES · ' : esActual ? 'ESTE MES · ' : ''}${mes.toUpperCase()} ${c.mes.slice(0, 4)}${c.botellas > 0 ? ` · ${c.botellas} ${c.botellas === 1 ? 'BOTELLA' : 'BOTELLAS'}` : ''}`;
   return (
     <>
     <div className="cm cm-cc" data-cm="mes" data-mes={c.mes} data-estado={!esActual ? (c.queda >= 0 ? 'sobro' : 'paso') : sinCompras ? 'eligiendo' : 'medias'}>

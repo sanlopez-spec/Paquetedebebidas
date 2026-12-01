@@ -23,6 +23,7 @@
 //   POST ?accion=abrir     { cava, botella }        cava individual: el dueño abre una botella en guarda
 //   POST ?accion=deshacer  { consumo, conPuntaje? } borra una apertura y sus puntajes: ver puedeDeshacerConsumo (conPuntaje confirma que se borre el puntaje)
 // Escribe con AIRTABLE_WRITE_TOKEN; lee con el token de siempre. Puntaje total y Puntaje club son fórmulas/rollups de Airtable.
+import { hoyAR } from './_lib/hoy.js';
 import { BASE_ID, FLD, TBL, cavasDe, firmar, leerJson, listar, mandarMails, normalizarMail, sesionDe, usuarioPorId, verificar } from './_lib/sesion.js';
 import { armarInvitacion, armarSuspension, cambiosEntre, primerNombre } from './_lib/mailJuntada.js';
 import { destinatarios } from './_lib/destinatarios.js';
@@ -68,7 +69,6 @@ class Rechazo extends Error { constructor(public estado: number, msg: string, pu
 const porIds = (ids: string[]) => ids.length ? `OR(${ids.map(i => `RECORD_ID()='${i.replace(/[^A-Za-z0-9]/g, '')}'`).join(',')})` : 'FALSE()';
 const s1 = (v: any) => String(Array.isArray(v) ? v[0] ?? '' : v?.name ?? v ?? '').trim();
 const n1 = (v: any) => { const x = Number(Array.isArray(v) ? v[0] : v); return Number.isFinite(x) ? x : null; };
-export const hoyAR = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' });
 // abierta desde que se guarda hasta 7 días después de su Fecha
 export const votacionAbierta = (fecha: string, hoy = hoyAR()) => {
   if (!FECHA.test(fecha)) return false;

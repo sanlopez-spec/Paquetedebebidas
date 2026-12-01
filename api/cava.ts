@@ -1,3 +1,4 @@
+import { hoyAR } from './_lib/hoy.js';
 const BASE_ID  = 'appag1VLp4aN3tD3v';
 const CAVA_001 = 'rec7kgfT9LXzYPy6a';
 const TBL_BOT  = 'tblZIXNa2Ck3DNCwS';
@@ -290,7 +291,7 @@ export async function servir(req: any, res: any, forzada: CavaForzada | null) {
       const c = (await cavasDe(u)).find(x => x.id === pedida);
       if (!c) return res.status(403).json({ error: 'No sos miembro de esa cava.' });
       CAVA_ID = pedida;
-      cfgCava = { nombre: c.titulo, alias: '', tipo: c.tipo.toLowerCase().includes('grup') ? 'grupo' : 'individual', fundado: new Date().getFullYear(), miembros: c.miembros };
+      cfgCava = { nombre: c.titulo, alias: '', tipo: c.tipo.toLowerCase().includes('grup') ? 'grupo' : 'individual', fundado: Number(hoyAR().slice(0, 4)), miembros: c.miembros };
     }
     // 1. Las cuatro tablas se leen a la vez: son pedidos independientes y en
     //    secuencia sumaban sus latencias. Botellas se filtra en memoria
@@ -543,7 +544,7 @@ export async function servir(req: any, res: any, forzada: CavaForzada | null) {
     const regionesCount = new Set(winesDatos.filter(w => w.reg).map(w => `${w.pais}|${w.reg}`)).size;
     const bodegasCount = new Set(wines.map(w => w.bod)).size;
     const paisesCount = new Set(winesDatos.map(w => w.pais)).size;
-    const NOW_YEAR = new Date().getUTCFullYear();
+    const NOW_YEAR = Number(hoyAR().slice(0, 4));
     let edGW = 0, edGN = 0;
     for (const w of wines) { if (w.an) { edGW += (NOW_YEAR - w.an) * w.qty; edGN += w.qty; } }
     const edadPromedioGuarda = edGN ? Math.round(edGW / edGN * 10) / 10 : null;
@@ -1204,7 +1205,7 @@ export async function servir(req: any, res: any, forzada: CavaForzada | null) {
     // (si una juntada pasada no tiene vinculados, los consumos de la cava con su misma fecha). Sin registros (cavas
     // individuales), se agrupa por el texto de "Juntada" o el mes, como antes.
     const consPorId = new Map<string, any>(consRecs.map((c: any) => [c.id as string, c]));
-    const hoyISO = new Date().toISOString().slice(0, 10);
+    const hoyISO = hoyAR();
     const filaDe = (c: any): FilaConsumo | null => {
       const botId = (c.fields[FC.botella] as string[] | undefined)?.[0];
       const cant = Number(c.fields[FC.cantidad]) || 0;

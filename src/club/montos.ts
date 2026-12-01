@@ -20,6 +20,7 @@ export interface EtiquetaCrecida { vino: string; anada: string; formato: string;
 // la cuenta corriente de Compras (api/_lib/valor.ts, calcularCompras): TODOS los montos en pesos
 export interface ComprasMes {
   mes: string; botellas: number;
+  futuro?: boolean;               // el primer mes de una cava que arranca el mes que viene (sin compras ni deuda)
   cuota: number;                  // Presupuesto del mes (pesos)
   asignado: number;               // Comprado (pesos)
   saldoAnterior: number | null;   // pesos que trae del mes anterior (null: antes de "Saldo desde" o en ese mes)

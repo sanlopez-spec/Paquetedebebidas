@@ -9,6 +9,7 @@
 // En una cava grupal, `tuParte` es el total dividido la cantidad de miembros.
 // `consumos`: lo abierto, uno por consumo, con su precio sugerido y su costo (para la tarjeta "Valor" del informe de Consumos).
 // Es plata: sale sólo de acá (con sesión de socio de la cava o Admin), nunca de api/cava.ts.
+import { hoyAR } from './_lib/hoy.js';
 import { FLD, TBL, cavasDe, listar, sesionDe } from './_lib/sesion.js';
 
 // Consumos: Costo USD (rollup) y los lookups del vino; Botellas: Vivino; Juntadas: para saber de qué juntada es cada consumo
@@ -54,7 +55,7 @@ export default async function handler(req: any, res: any) {
     const cons = await listar(TBL.consumos, [FLD.kBotella, FLD.kCantidad, FLD.kFecha, FLD.kSugeridoHist, K.costo, K.vino, K.anada, K.cepa, K.tipo, K.bodega]);
     const filasCons: FilaConsumo[] = cons.filter(c => (c.fields[FLD.kBotella] ?? []).some((i: string) => idsCava.has(i))).map(c => ({
       botella: (c.fields[FLD.kBotella] ?? [])[0], cantidad: num1(c.fields[FLD.kCantidad]), fecha: String(c.fields[FLD.kFecha] ?? ''), sugeridoHist: num1(c.fields[FLD.kSugeridoHist]) }));
-    const hoy = new Date().toISOString().slice(0, 10);
+    const hoy = hoyAR();
     const informe = calcularValor(filas, filasCons, hoy);
     // los consumos de la cava con su precio: el sugerido es por botella; el costo, el de ese consumo. Sin Sugerido historico, sin precio.
     const botPor = new Map(delaCava.map(b => [b.id, b]));
@@ -98,7 +99,7 @@ export default async function handler(req: any, res: any) {
     const persona = cava.propia ? u.id : (!estaCava.grupo ? estaCava.duenos[0] ?? null : null);
     const planCava = planDeCava(estaCava, persona ? sumaDePersona(persona, gruposDe(persona), cuotasCavas) : null);
     // la tarjeta del mes: la cuenta corriente en pesos (presupuesto = la cuota por socio en pesos de ese mes × socios; ver calcularCompras)
-    const compras = calcularCompras(filas, hoy, { cuota: Number.isFinite(cuota) ? cuota : null, saldoInicial: Number(cf[FLD.cSaldoInicial]) || 0, saldoDesde: String(cf[FLD.cSaldoDesde] ?? '').slice(0, 7), dolares, plan, socios: nSocios });
+    const compras = calcularCompras(filas, hoy, { cuota: Number.isFinite(cuota) ? cuota : null, saldoInicial: Number(cf[FLD.cSaldoInicial]) || 0, saldoDesde: String(cf[FLD.cSaldoDesde] ?? '').slice(0, 7), dolares, plan, socios: nSocios, conArranque: true });
     // cuotas de cada socio (en grupales los ven todos los miembros; en individuales, sólo la persona)
     const cuotasDesde = String(cf[FLD.cCuotasDesde] ?? '').slice(0, 7);
     let cuotas: (InformeCuotas & { vos: string | null }) | null = null;

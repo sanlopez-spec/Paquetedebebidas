@@ -139,6 +139,7 @@ export interface ConfigCuota {
   saldoInicial: number; saldoDesde: string;   // saldoInicial en USD; saldoDesde = AAAA-MM o "": el arrastre de saldo existe sólo desde ese mes
   dolares?: Record<string, number>;           // dólar oficial de cada mes (AAAA-MM → valor)
   plan?: PlanPesos; socios?: number;          // la cuota por socio en pesos de cada mes (Guarda por mes) y cuántos socios la pagan
+  conArranque?: boolean;   // sólo /api/montos: si "Saldo desde" es posterior al mes en curso, se suma al final ese mes (futuro: true)
 }
 export interface MesCompras {
   mes: string; botellas: number;
@@ -150,6 +151,7 @@ export interface MesCompras {
   queda: number;                  // disponible − asignado, en pesos: lo que falta (mes en curso) o lo que pasa al mes siguiente
   arrastre: boolean;              // true desde "Saldo desde": al terminar el mes, lo que queda pasa al mes siguiente
   dolar: number | null;           // dólar oficial de ese mes (sólo informativo: los montos ya están en pesos)
+  futuro?: boolean;               // el primer mes de una cava que arranca el mes que viene (conArranque): sin compras ni deuda
 }
 // un vino de un mes con un solo precio por botella: cant × costo = lo pagado, cant × sug = a precio sugerido
 export interface FilaMes { vino: string; anada: string; cant: number; costo: number; sug: number }
@@ -219,6 +221,12 @@ export function calcularCompras(todas: FilaBotella[], hoy: string, cfg: ConfigCu
         disponible, queda: disponible - asignado, arrastre, dolar: dolarDe(mes, dolares),
       });
       saldo = arrastre ? disponible - asignado : 0;
+    }
+    // una cava que arranca el mes que viene: ese mes (sólo ese) con su presupuesto y su saldo inicial, sin compras
+    if (cfg.conArranque && cfg.saldoDesde && cfg.saldoDesde > mesHoy) {
+      const mes = cfg.saldoDesde, cuota = presupuesto(mes), inicial = Math.round(cfg.saldoInicial * dolarCuota(mes));
+      meses.push({ mes, botellas: 0, cuota, asignado: 0, saldoAnterior: null, saldoInicial: inicial, disponible: cuota + inicial, queda: cuota + inicial,
+        arrastre: true, dolar: dolarDe(mes, dolares), futuro: true });
     }
   }
   // etiquetas que entraron en los últimos 30 días (varias filas del mismo vino y añada se juntan)

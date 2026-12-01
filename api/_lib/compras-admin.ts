@@ -7,7 +7,8 @@ import { BASE_ID, FLD, TBL, listar } from './sesion.js';
 import { escribir } from './panel.js';
 import { calcularCompras, dolarDe, ORIGEN_CLUB, type FilaBotella, type FilaGuarda } from './valor.js';
 import { dolaresPorMes, getDolarDelMes } from './dolar.js';
-import { enVentana, hoyAR, sociosConMail } from './escasos.js';
+import { enVentana, sociosConMail } from './escasos.js';
+import { hoyAR } from './hoy.js';
 
 const sumarMesA = (ym: string) => { const [a, m] = ym.split('-').map(Number); return m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, '0')}`; };
 export class Mal extends Error { constructor(m: string, public estado = 400) { super(m); } }
@@ -81,7 +82,7 @@ export async function comprasMes(cavaId: string, mesPedido?: string) {
   const compras = delaCava.filter(b => txt(b.fields[B.origen]) === ORIGEN_CLUB && String(b.fields[B.fecha] ?? '').length >= 7);
   const porMes = new Map<string, number>();
   for (const b of compras) { const m = String(b.fields[B.fecha]).slice(0, 7); porMes.set(m, (porMes.get(m) ?? 0) + num(b.fields[B.cantidad])); }
-  const mesHoy = new Date().toISOString().slice(0, 7);
+  const mesHoy = hoyAR().slice(0, 7);
   const mes = mesPedido && /^\d{4}-\d{2}$/.test(mesPedido) ? mesPedido : mesHoy;
   const dolarMes = dolarDe(mes, dol) ?? 0;
   const lineas = compras.filter(b => String(b.fields[B.fecha]).slice(0, 7) === mes).map(b => aLinea(b, dolarMes))
@@ -111,14 +112,14 @@ export async function comprasMes(cavaId: string, mesPedido?: string) {
   const lista = new Set<string>(conCompras);
   for (let m = arranque < mesHoy ? arranque : mesHoy; m <= mesHoy; m = sumarMesA(m)) lista.add(m);
   const meses = [...lista].sort().map(m => ({ mes: m, botellas: Math.round(porMes.get(m) ?? 0) }));
-  const informe = calcularCompras(filas, new Date().toISOString().slice(0, 10), {
+  const informe = calcularCompras(filas, hoyAR(), {
     cuota, saldoInicial: Number(cf[FLD.cSaldoInicial]) || 0, saldoDesde, dolares: dol,
     plan: { filas: filasPlan, dolares: dol, cuotaUsdSocio: cuota ? cuota / socios : 0 }, socios,
   });
   // el renglón del mail de vino súper escaso: sólo si el mes tiene vinos de 4,7 o más dentro de la ventana del mail
   const hayEscasos = lineas.some(l => enVentana(`${mes}-01`, l.vivino ?? 0, ORIGEN_CLUB, hoyAR().slice(0, 7)));
   const escaso = hayEscasos ? await sociosConMail(cavaId) : null;
-  return { cava: cavaId, mes, mesHoy, meses, saldoDesde, dolar: dolarMes || null, lineas, escaso, mesHoyAR: hoyAR().slice(0, 7), presupuesto: informe.meses.find(m => m.mes === mes) ?? null, opciones: opcionesDe(todas) };
+  return { cava: cavaId, mes, mesHoy, meses, saldoDesde, dolar: dolarMes || null, lineas, escaso, mesHoyAR: mesHoy, presupuesto: informe.meses.find(m => m.mes === mes) ?? null, opciones: opcionesDe(todas) };
 }
 
 // el registro de una línea de compra (valida que sea de Compra club) y su cava

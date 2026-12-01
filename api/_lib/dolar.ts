@@ -3,6 +3,7 @@
 // Si las fuentes fallan, se usa el último mes cargado (sin escribir nada). Cache en memoria: 1 hora.
 // Vive en _lib para que Vercel no lo cuente como función.
 import { BASE_ID, listar } from './sesion.js';
+import { hoyAR } from './hoy.js';
 
 const T_CAMBIO = 'tbl22foumsLmMopOs';
 const F = { mes: 'fldQqnVlVgkMedg35', valor: 'fldUQpfvTQ5CzYSDC', notas: 'fldrpu2lbLs1vdikQ' } as const;
@@ -13,9 +14,8 @@ let cache: { hasta: number; mesPedido: string; d: DolarMes } | null = null;
 
 // fecha de hoy en Buenos Aires: { mes: '2026-11', dia: '13/11/2026' }
 function hoyBA(): { mes: string; dia: string } {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit' })
-    .formatToParts(new Date()).map(x => [x.type, x.value]));
-  return { mes: `${p.year}-${p.month}`, dia: `${p.day}/${p.month}/${p.year}` };
+  const h = hoyAR();
+  return { mes: h.slice(0, 7), dia: `${h.slice(8, 10)}/${h.slice(5, 7)}/${h.slice(0, 4)}` };
 }
 
 type Fila = { mes: string; valor: number; creada: string };
