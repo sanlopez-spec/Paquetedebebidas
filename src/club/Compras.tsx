@@ -88,7 +88,8 @@ function pesosVistos(meses: ComprasMes[]): { presupuesto: number; inicial: numbe
 }
 
 // Las compras siguen aunque haya deuda (lo que no se envía son las botellas): no hay "pausa" en la app.
-export function TarjetaMeses({ meses }: { meses: ComprasMes[] }) {
+// textoEligiendo: el renglón del mes en curso sin compras (con la cava del club, del 1 al 10: "Asigná tus vinos hasta el 10…")
+export function TarjetaMeses({ meses, textoEligiendo }: { meses: ComprasMes[]; textoEligiendo?: string }) {
   const [i, setI] = useState(meses.length - 1);          // siempre arranca en el mes actual
   const toque = useRef<number | null>(null);
   const ir = (d: number) => setI(x => Math.min(meses.length - 1, Math.max(0, x + d)));
@@ -128,7 +129,7 @@ export function TarjetaMeses({ meses }: { meses: ComprasMes[] }) {
             : celda(`Saldo de ${nombreMes(mesDe(c.mes, -1))}`, conSigno(v.saldo ?? 0), (v.saldo ?? 0) < 0, false, 'saldo')}
           {celda('Para comprar', formatPesos(v.disp), v.disp < 0, true, 'para-comprar')}
           {eligiendo ? (
-            <p className="cc-elige" data-cm="eligiendo"><svg className="cc-elige-copa" aria-hidden="true"><use href="#nv-consumos" /></svg><span>Estamos eligiendo tus vinos de {mes}.</span></p>
+            <p className="cc-elige" data-cm="eligiendo"><svg className="cc-elige-copa" aria-hidden="true"><use href="#nv-consumos" /></svg><span>{textoEligiendo ?? `Estamos eligiendo tus vinos de ${mes}.`}</span></p>
           ) : (<>
             {celda(`Comprado${pct !== null ? ` · ${pct} %` : ''}`, formatPesos(v.asignado), false, false, 'comprado')}
             {celda(`Pasa a ${nombreMes(mesDe(c.mes, 1))}`, esActual ? formatPesos(v.queda) : conSigno(v.queda), v.queda < 0, true, 'queda')}

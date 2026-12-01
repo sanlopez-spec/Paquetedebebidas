@@ -20,6 +20,7 @@ import PantallaValor from './InformeValor';
 import SelectorFlechas from './SelectorFlechas';
 import { PiggyBank } from 'lucide-react';
 import { TarjetaMeses, BarraAsignado, progresoMes, BloqueCuotas, LoUltimoQueEntro, RegalosYAportes, InvitacionClub } from './Compras';
+import { EntradaCavaClub, asignaHasta10, avisoInicioClub, nombreMes as nombreMesClub, useCavaClub } from './CavaClub';
 import { useLocation, useNavigate } from 'react-router';
 import './club.css';
 import './tablero.css';
@@ -2588,6 +2589,8 @@ export default function ClubCava() {
   const ses = useSesion();
   const cavaAct = ses.sesion ? ses.cavas.find(c => c.id === ses.cavaId) ?? null : null;
   const cavaPedida = cavaAct && !(esGrupal(cavaAct) && cavaAct.nombre.includes('001')) ? cavaAct.id : null;
+  // la cava del club: sólo cavas individuales de la persona (el servidor valida todo; si no aplica, viene inactiva y no se ve nada)
+  const club = useCavaClub(cavaAct && !esGrupal(cavaAct) && cavaAct.propia ? cavaAct.id : null);
   const cavaPrevia = useRef(cavaPedida);
   useEffect(() => {
     if (cavaPrevia.current === cavaPedida) return;
@@ -3033,7 +3036,13 @@ export default function ClubCava() {
     goSection('compras');
     window.setTimeout(() => document.querySelector('[data-cm="ultimo"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
   };
-  const avisoInicio = avisoPrimera ? (
+  // la cava del club, del 1 (20 h) al 10, con cuota y algo sin asignar: la × lo oculta hasta el mes siguiente
+  const claveClub = club.l ? `cava-club-${club.l.mes}` : '';
+  const avisoClub = club.l && avisoInicioClub(club.l) && !avCerrado(claveClub) ? (
+    <AvisoSeccion a={{ rotulo: 'HASTA EL 10', titulo: `Elegí tus vinos de ${nombreMesClub(club.l.mes)}.`, texto: 'Si no, los elegimos por vos.', boton: 'Elegir', dato: 'cava-club' }}
+      onBoton={() => goSection('compras', 'club')} onCerrar={() => avCerrar(claveClub)} />
+  ) : null;
+  const avisoInicio = avisoClub ?? (avisoPrimera ? (
     <AvisoSeccion a={{ rotulo: 'TU PRIMERA COMPRA', titulo: `Estamos eligiendo tus vinos de ${mesArranque}.`, texto: 'Los compramos con tu cuota y entran solos a tu cava.', dato: 'primera-compra' }}
       pie={esDuenoInd ? (enGuardaTotal > 0 ? (
         <div className="av-pie" data-aviso="ya-hay">
@@ -3053,7 +3062,7 @@ export default function ClubCava() {
   ) : avisoPersonal ? (
     <AvisoSeccion a={{ rotulo: 'TU CAVA PERSONAL', titulo: 'Cargá los vinos que tenés en casa.', texto: 'Y te mostramos tu cava por cepa, región, añada y calidad.', boton: '+ Cargar botella', dato: 'cava-personal' }}
       onBoton={cargarBotella} />
-  ) : null;
+  ) : null);
 
 
   // ── bloque "Mi cava": la grilla de 6 tarjetas ──
@@ -3476,11 +3485,14 @@ export default function ClubCava() {
                   onCerrar={() => avCerrar(avisoC.clave)} />
               )}
 
+              {/* la cava del club: la entrada (antes de la tarjeta del mes); en solo catálogo reemplaza a la invitación, que pasa adentro */}
+              {club.l && <EntradaCavaClub l={club.l} onEntrar={() => goSection('compras', 'club')} />}
               {/* solo catálogo: la invitación a que el club compre (y, abajo, la línea del dólar) */}
-              {ci && soloCatalogo && <InvitacionClub dolar={mt?.dolar?.valor ?? null} />}
+              {ci && soloCatalogo && !club.l && <InvitacionClub dolar={mt?.dolar?.valor ?? null} />}
               {ci && soloCatalogo ? null : ci ? (
                 <>
-                  {tieneCuota && ci.meses.length > 0 && <TarjetaMeses meses={ci.meses} />}
+                  {tieneCuota && ci.meses.length > 0 && <TarjetaMeses meses={ci.meses}
+                    textoEligiendo={asignaHasta10(club.l) ? 'Asigná tus vinos hasta el 10. Lo que no asignes, lo elige el club.' : undefined} />}
                   {tieneCuota && ci.cuotas && <BloqueCuotas c={ci.cuotas} grupal={esGrupal(montos.datos.cava)} />}
                   <LoUltimoQueEntro ultimas={ci.ultimas} onVer={() => goSection('cava')} />
                 </>

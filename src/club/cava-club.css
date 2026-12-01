@@ -1,0 +1,166 @@
+/* Cava del club (parte 1): la entrada en Compras y la pantalla #compras/club. Las tarjetas son las de siempre: la oscura con dorado de
+   "EL CLUB COMPRA POR VOS" (.vi-gr), la azul pizarra de la tarjeta del mes (.cm) y la clara (.tarjeta-clara). Lo nuevo (el switch, la grilla
+   con fotos y el contador) va con las medidas del prompt. */
+
+/* ── la entrada, en Compras ── */
+.club-root .ccl-entrada { margin-top: 10px; }
+.club-root .ccl-ent-t { margin: 0; font-family: "Fraunces", serif; font-size: 21px; font-weight: 600; line-height: 1.2; color: #FFF8EC; }
+.club-root .ccl-ent-x { margin: 6px 0 0; max-width: none; font-size: 13px; line-height: 1.35; color: rgba(255,248,236,.78); }
+.club-root .ccl-ent-btn { width: 100%; border: 0; cursor: pointer; }
+
+/* ── la pantalla ── */
+.club-root .ccl { padding-top: 0; }
+.ccl-cab { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+.club-root .ccl-volver { align-self: flex-start; padding: 0; background: none; border: 0; font: 600 14px "Archivo", sans-serif; color: var(--bordo); cursor: pointer; }
+/* el switch: una píldora de hasta 330 px, dos mitades de 50 px */
+.ccl-switch { align-self: center; width: 100%; max-width: 330px; box-sizing: border-box; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px;
+  background: #D6C9AE; border: 1px solid var(--card-linea); border-radius: 999px; }
+.club-root .ccl-switch button { height: 50px; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0 8px;
+  border: 0; border-radius: 999px; background: transparent; color: var(--ink); font-family: "Archivo", sans-serif; cursor: pointer; }
+.ccl-switch b { display: inline-flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 700; line-height: 1.15; }
+.ccl-switch small { font-size: 10.5px; line-height: 1.2; white-space: nowrap; color: #5A4A40; }
+.club-root .ccl-switch button.on { background: #6B1E2E; color: #FFF8EC; box-shadow: 0 2px 6px rgba(43, 23, 8, .22); }
+.ccl-switch button.on small { color: rgba(255,248,236,.82); }
+.club-root .ccl-switch button.cerrado { color: #8a8178; cursor: default; }
+.ccl-switch button.cerrado small { color: #8a8178; }
+.ccl-switch .lk { width: 13px; height: 13px; flex: none; }
+
+/* el recuadro de estado */
+.ccl-arriba { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+.ccl-arriba-izq { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.club-root .ccl-estado { margin-top: 0; }
+.ccl-cuota { padding: 14px 16px; }
+.ccl-cuota .cm-num { margin-top: 8px; }
+.ccl-cuota .cm-num b { font-size: 30px; }
+.ccl-rot { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-family: "Archivo", sans-serif; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; line-height: 1.3; }
+.ccl-rot em { font-style: normal; letter-spacing: 0; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.ccl-cuota .ccl-rot { color: #DCE6E9; }
+.ccl-cuota .ccl-rot em { color: #C9A35C; }
+.club-root .ccl-txt { margin: 9px 0 0; max-width: none; font-size: 12.5px; line-height: 1.4; }
+.ccl-cuota .ccl-txt { color: #DCE6E9; }
+.ccl-comprar { padding: 14px 16px; }
+.ccl-comprar .ccl-rot { color: var(--dorado-aa); }
+.ccl-comprar .ccl-rot em { color: #6a4a4f; }
+.ccl-num { margin-top: 8px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; }
+.ccl-num b { font-family: "Fraunces", serif; font-size: 30px; font-weight: 500; line-height: 1.1; color: #6B1E2E; font-variant-numeric: tabular-nums; }
+.ccl-num span { font-size: 13px; color: #574B43; }
+.ccl-comprar .ccl-txt { color: #574B43; }
+
+/* solo catálogo: la invitación chica, en una fila */
+.club-root .ccl-inv { margin-top: 0; display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.club-root .ccl-inv p { flex: 1; min-width: 0; margin: 0; max-width: none; display: flex; flex-direction: column; gap: 2px; font-size: 13px; line-height: 1.3; color: rgba(255,248,236,.78); }
+.ccl-inv p b { font-weight: 600; color: #FFF8EC; }
+.ccl-inv p em { font-style: normal; color: var(--brass); }
+.club-root .ccl-inv .vi-gr-btn { flex: none; height: 40px; padding: 0 14px; font-size: 13px; }
+
+/* los escasos: la tarjeta oscura, en fila */
+.ccl-escasos { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.club-root .ccl-esc { margin-top: 0; padding: 14px; }
+.ccl-esc-fila { display: flex; gap: 12px; align-items: flex-start; }
+.ccl-esc-foto { flex: none; width: 70px; height: 96px; border-radius: 6px; background: #fff; overflow: hidden; display: grid; place-items: center; }
+.ccl-esc-foto img { width: 100%; height: 100%; object-fit: contain; }
+.ccl-esc-cuerpo { flex: 1; min-width: 0; }
+.ccl-esc-rot { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.ccl-esc .vi-rot { color: var(--brass); }
+.ccl-gr48 { font-size: 9.5px; font-weight: 700; letter-spacing: .06em; color: var(--brass); border: 1px solid var(--brass); border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
+.club-root .ccl-esc-t { margin: 5px 0 0; font-family: "Fraunces", serif; font-size: 17px; font-weight: 600; line-height: 1.2; color: #FFF8EC; }
+.club-root .ccl-esc-s { margin: 3px 0 0; max-width: none; font-size: 12px; color: rgba(255,248,236,.78); }
+.ccl-esc-precio { margin-top: 6px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; }
+.ccl-esc-precio s { font-size: 12px; color: rgba(255,248,236,.6); }
+.ccl-esc-precio b { font-family: "Fraunces", serif; font-size: 23px; font-weight: 600; line-height: 1.1; color: var(--brass); font-variant-numeric: tabular-nums; }
+.ccl-esc-pct { font-size: 12px; font-weight: 600; color: #A8D5A2; }
+.ccl-esc-precio.off b { color: rgba(255,248,236,.45); }
+.club-root .ccl-esc-quedan { margin: 3px 0 0; max-width: none; font-size: 12px; font-weight: 600; color: #F2B8C2; }
+.club-root .ccl-esc-agot { margin: 4px 0 0; max-width: none; font-size: 12px; line-height: 1.35; color: rgba(255,248,236,.78); }
+.ccl-esc-agot b { margin-right: 4px; font-weight: 700; letter-spacing: .06em; color: #F2B8C2; }
+.ccl-esc-acc { margin-top: 12px; }
+.ccl-esc-bloq { margin-top: 12px; }
+.club-root .ccl-esc-bloq p { margin: 0; max-width: none; display: flex; align-items: flex-start; gap: 6px; font-size: 12.5px; line-height: 1.35; color: rgba(255,248,236,.85); }
+.ccl-esc-bloq .lk { width: 14px; height: 14px; flex: none; margin-top: 1px; color: var(--brass); }
+.club-root .ccl-esc-bloq a { display: inline-block; margin-top: 6px; font-size: 12.5px; font-weight: 600; color: var(--brass); text-decoration: none; }
+.club-root .ccl-btn-osc { width: 100%; border: 0; cursor: pointer; }
+.club-root .ccl-btn-osc:disabled { background: rgba(255,248,236,.18); color: rgba(255,248,236,.6); cursor: default; }
+
+/* los chips: píldoras de 32 px que se deslizan de costado */
+.ccl-chips { margin: 18px -16px 0; padding: 0 16px; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.ccl-chips::-webkit-scrollbar { display: none; }
+.club-root .ccl-chip { flex: none; height: 32px; padding: 0 14px; border: 1px solid var(--card-linea); border-radius: 999px; background: var(--card-clara);
+  font: 600 13px "Archivo", sans-serif; color: var(--ink); white-space: nowrap; cursor: pointer; }
+.club-root .ccl-chip.on { background: var(--ink); border-color: var(--ink); color: #FFF8EC; }
+
+/* la grilla: 2 por fila (4 en compu), 10 px entre tarjetas */
+.ccl-grilla { margin-top: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ccl-card { position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.ccl-foto { position: relative; height: 150px; background: #fff; border-bottom: 1px solid var(--card-linea); }
+.ccl-foto img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.ccl-nuevo, .ccl-viv, .ccl-hay { position: absolute; font-family: "Archivo", sans-serif; white-space: nowrap; border-radius: 999px; }
+.ccl-nuevo { top: 7px; left: 7px; padding: 2px 7px; background: #E8D29C; color: #5E4513; font-size: 9.5px; font-weight: 700; letter-spacing: .08em; }
+.ccl-viv { top: 7px; right: 7px; padding: 2px 7px; background: rgba(255,255,255,.92); color: var(--ink); font-size: 11px; font-weight: 600; }
+.ccl-hay { bottom: 7px; left: 7px; padding: 2px 8px; background: var(--card-clara); border: 1px solid var(--card-linea); color: #574B43; font-size: 11px; font-weight: 600; }
+.ccl-hay.poco { background: #A8384F; border-color: #A8384F; color: #FFF8EC; }
+.ccl-agot { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); padding: 6px 0; background: rgba(36, 19, 24, .82); color: #FFF8EC;
+  text-align: center; font-size: 12px; font-weight: 700; letter-spacing: .1em; }
+.ccl-card.off .ccl-foto img { opacity: .45; filter: grayscale(.6); }
+.ccl-cuerpo { flex: 1; display: flex; flex-direction: column; padding: 10px 10px 12px; min-width: 0; }
+.club-root .ccl-nom { margin: 0; font-family: "Fraunces", serif; font-size: 14.5px; font-weight: 600; line-height: 1.25; color: var(--ink); overflow-wrap: anywhere; }
+.club-root .ccl-bod { margin: 3px 0 0; max-width: none; font-size: 11.5px; line-height: 1.3; color: #6a4a4f; }
+.ccl-pie { margin-top: auto; padding-top: 10px; display: flex; flex-direction: column; gap: 3px; }
+.ccl-sug { display: flex; align-items: center; gap: 6px; min-height: 18px; }
+.ccl-sug s { font-size: 12px; color: #6a4a4f; font-variant-numeric: tabular-nums; }
+.ccl-pct { padding: 1px 6px; border-radius: 999px; background: rgba(44, 74, 59, .12); color: #2C4A3B; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.ccl-sinplan { font-size: 11px; font-weight: 600; color: #6a4a4f; }
+.ccl-precio { font-family: "Fraunces", serif; font-size: 19px; font-weight: 600; line-height: 1.15; color: #6B1E2E; font-variant-numeric: tabular-nums; }
+.ccl-card.off .ccl-precio { color: #8a8178; }
+.club-root .ccl-gr { font-size: 11px; font-weight: 600; line-height: 1.3; color: var(--dorado-aa); text-decoration: none; }
+.ccl-acc { margin-top: 8px; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.club-root .ccl-btn { height: 36px; width: 100%; padding: 0 10px; border: 0; border-radius: 999px; background: #6B1E2E; color: #FFF8EC;
+  font: 600 13px "Archivo", sans-serif; white-space: nowrap; cursor: pointer; }
+.club-root .ccl-btn:hover:not(:disabled) { background: #561624; }
+.club-root .ccl-btn:disabled { background: #D6C9AE; color: #6E625A; cursor: default; }
+.club-root .ccl-a-comprar { align-self: center; padding: 0; background: none; border: 0; font: 600 12px "Archivo", sans-serif; color: #6B1E2E; cursor: pointer; }
+.club-root .ccl-fijas { margin: 0; max-width: none; font-size: 12px; font-weight: 600; color: #2C4A3B; text-align: center; }
+.ccl-esc .ccl-fijas { color: #A8D5A2; text-align: left; }
+
+/* el contador: una píldora con borde verde, "− 1 asignada +" */
+.ccl-cont { height: 36px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; border: 1.5px solid #2C4A3B; border-radius: 999px; background: #fff; }
+.ccl-cont span { font-size: 12.5px; color: #2C4A3B; white-space: nowrap; }
+.ccl-cont span b { font-family: "Fraunces", serif; font-size: 15px; font-weight: 600; }
+.club-root .ccl-cont button { width: 34px; height: 100%; flex: none; padding: 0; border: 0; background: none; font: 600 18px/1 "Archivo", sans-serif; color: #2C4A3B; cursor: pointer; }
+.club-root .ccl-cont button:disabled { color: #B5A99A; cursor: default; }
+.ccl-cont.osc { background: transparent; border-color: #A8D5A2; }
+.ccl-cont.osc span, .club-root .ccl-cont.osc button { color: #A8D5A2; }
+.club-root .ccl-cont.osc button:disabled { color: rgba(255,248,236,.35); }
+
+/* los errores, sobre la tarjeta */
+.ccl-err { position: absolute; z-index: 2; top: 8px; left: 8px; right: 8px; padding: 7px 10px; border-radius: 6px; background: #A8384F; color: #FFF8EC;
+  font-size: 12.5px; font-weight: 600; line-height: 1.3; text-align: center; box-shadow: 0 2px 8px rgba(43, 23, 8, .25); }
+.ccl-esc { position: relative; }
+
+/* lo que llevás: barra oscura al final */
+.ccl-llevas { margin-top: 18px; display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 6px; background: var(--ink); color: #FFF8EC; }
+.ccl-llevas-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ccl-llevas-txt b { font-family: "Fraunces", serif; font-size: 16px; font-weight: 600; line-height: 1.25; }
+.ccl-llevas-txt span { font-size: 12px; color: rgba(255,248,236,.78); }
+.club-root .ccl-ver { flex: none; padding: 6px 0; background: none; border: 0; font: 600 14px "Archivo", sans-serif; color: var(--brass); cursor: pointer; }
+.ccl-mias { margin-top: 6px; }
+.club-root .ccl-mias h5 { margin: 12px 0 4px; font-family: "Archivo", sans-serif; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #6a4a4f; }
+.ccl-mia { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.ccl-mia-v { min-width: 0; }
+.ccl-mia-v b { display: block; font-size: 14px; font-weight: 500; line-height: 1.3; color: var(--ink); }
+.ccl-mia-v small { font-size: 12px; color: #6a4a4f; }
+.ccl-mia .ccl-cont { width: 150px; }
+.ccl-mia-n { font-family: "Fraunces", serif; font-size: 16px; font-weight: 600; color: #6B1E2E; }
+.ccl-mia-p { min-width: 72px; text-align: right; font-size: 14px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* menos de 360 px: la tarjeta deja ~121 px; el botón y el contador entran en un renglón */
+@media (max-width: 359px) {
+  .ccl-cuerpo { padding-left: 8px; padding-right: 8px; }
+  .club-root .ccl-btn { padding: 0 4px; }
+  .club-root .ccl-btn[data-ccl="no-alcanza"] { font-size: 11px; letter-spacing: -.01em; }
+  .club-root .ccl-card .ccl-cont button { width: 24px; }
+  .ccl-card .ccl-cont span { font-size: 11.5px; }
+  .ccl-card .ccl-cont span b { font-size: 14px; }
+  .ccl-mia { grid-template-columns: minmax(0, 1fr) auto; }
+  .ccl-mia-p { grid-column: 2; }
+  .ccl-mia .ccl-cont { grid-column: 1 / -1; width: 100%; }
+}
