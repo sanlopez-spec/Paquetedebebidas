@@ -3127,7 +3127,7 @@ export default function ClubCava() {
         <button className="sec-card sec-card-ancha t-rosado"
           onClick={() => goSection('consumos')}>
           <span className="sec-card-label">Consumos</span>
-          <div className="sec-card-big"><b>{fmtN(cons.total)}</b> <span>abiertas</span></div>
+          <div className="sec-card-big"><b>{fmtN(cons.total)}</b> <span>{plural(cons.total, 'abierta', 'abiertas')}</span></div>
           <div className="sec-card-sub">
             {paisesCons != null ? `de ${fmtN(paisesCons)} ${plural(paisesCons, 'país', 'países')}` : ''}
           </div>
@@ -3850,7 +3850,7 @@ export default function ClubCava() {
 
         {/* ── CONSUMOS ── */}
         {section === 'consumos' && (
-          <Consumos datos={apiData?.consumos} cargando={cargando} esGrupo={esGrupo} cepas={apiData?.cepas} abrirFicha={abrirFichaCol} montos={montos} enGuarda={ori?.enGuarda ?? 0} ritmo={apiData?.ritmo}
+          <Consumos datos={apiData?.consumos} cargando={cargando} esGrupo={esGrupo} cepas={apiData?.cepas} abrirFicha={abrirFichaCol} montos={montos} enGuarda={ori?.enGuarda ?? enGuardaTotal} ritmo={apiData?.ritmo}
             priv={jt.datos} acc={accJt} foco={focoJt} armar={armarJuntada} abrirBotella={() => setHojaJt({ tipo: 'abrir' })} />
         )}
 
