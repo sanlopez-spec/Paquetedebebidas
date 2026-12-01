@@ -55,3 +55,8 @@
 .tv-afuera a { color: #6B1E2E; text-decoration: underline; }
 /* "Pedir relevamiento" con letra crema: `.club-root a { color: inherit }` le ganaba (el mismo arreglo de .som-cta) */
 .club-root .col-rel-btn { color: #FFF8EC; }
+/* las tarjetas claras de relevamiento ("¿Cuánto vale tu cava hoy?" y Valor sin compras del club): `.club-root p` (0 0 1em) les ganaba los
+   márgenes. Acá adentro: 10 px entre el título y el texto, 14 px entre lo demás, y el último sin margen abajo (queda el relleno de la tarjeta). */
+.club-root .col-rel > * { margin: 0; }
+.club-root .col-rel > * + * { margin-top: 14px; }
+.club-root .col-rel > .tv-t + * { margin-top: 10px; }

@@ -950,7 +950,7 @@ export default function Consumos({ datos, cargando, esGrupo, cepas, abrirFicha, 
   const porTipo = sumarPor(filtro, f => f.tipo);
   const tiposOrd = [...porTipo.entries()].sort((a, b) => (TIPO_ORDEN.indexOf(a[0]) + 1 || 99) - (TIPO_ORDEN.indexOf(b[0]) + 1 || 99) || b[1] - a[1]);
   if (tiposOrd.length) {
-    cepasCar.push({ key: 'tipo', titulo: 'Tinto, blanco o espumante', bajada: `${fmtN(r.botellas)} abiertas, por tipo`, nodo: <Dona items={tiposOrd.map(([tipo, n]) => ({ tipo, n }))} total={r.botellas} /> });
+    cepasCar.push({ key: 'tipo', titulo: 'Tinto, blanco o espumante', bajada: `${fmtN(r.botellas)} ${plural(r.botellas, 'abierta', 'abiertas')}, por tipo`, nodo: <Dona items={tiposOrd.map(([tipo, n]) => ({ tipo, n }))} total={r.botellas} /> });
   }
   const porCepa = [...sumarPor(filtro, f => f.cepa).entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es'));
   const detalleCepa = (k: string) => detalleLista(k, filtro.filter(f => f.cepa === k));
@@ -1008,7 +1008,7 @@ export default function Consumos({ datos, cargando, esGrupo, cepas, abrirFicha, 
   if (porRegion.size) {
     const o = top(porRegion);
     geoCar.push({
-      key: 'regiones', titulo: 'Las regiones', bajada: `las ${fmtN(o.length)} más abiertas · tocá una región`,
+      key: 'regiones', titulo: 'Las regiones', bajada: o.length === 1 ? 'la más abierta · tocá la región' : `las ${fmtN(o.length)} más abiertas · tocá una región`,
       nodo: abrir => filasBarra(o, k => ({ 'data-region': k }), k => nomRegion.get(k) ?? k, abrir),
       detalle: k => detalleLista(nomRegion.get(k) ?? k, filtro.filter(f => f.region && `${f.pais}|${f.region}` === k)),
     });
@@ -1017,7 +1017,7 @@ export default function Consumos({ datos, cargando, esGrupo, cepas, abrirFicha, 
   if (porBodega.size) {
     const o = top(porBodega);
     geoCar.push({
-      key: 'bodegas', titulo: 'Las bodegas', bajada: `las ${fmtN(o.length)} más abiertas · tocá una bodega`,
+      key: 'bodegas', titulo: 'Las bodegas', bajada: o.length === 1 ? 'la más abierta · tocá la bodega' : `las ${fmtN(o.length)} más abiertas · tocá una bodega`,
       nodo: abrir => filasBarra(o, k => ({ 'data-bodega': k }), k => k, abrir),
       detalle: k => detalleLista(k, filtro.filter(f => f.bodega === k)),
     });
@@ -1101,7 +1101,7 @@ export default function Consumos({ datos, cargando, esGrupo, cepas, abrirFicha, 
   }
   if (botViv >= MIN_PUNTUADAS && r.vivino != null) {
     calCar.push({
-      key: 'medidor', titulo: 'Puntaje promedio de lo abierto', bajada: `${fmtN(botViv)} abiertas con puntaje Vivino`,
+      key: 'medidor', titulo: 'Puntaje promedio de lo abierto', bajada: `${fmtN(botViv)} ${plural(botViv, 'abierta', 'abiertas')} con puntaje Vivino`,
       nodo: <div className="cs-medidor"><MedidorVivino promedio={r.vivino} /><b data-prom={r.vivino}>{fmtN(r.vivino, 1)}</b></div>,
     });
   }

@@ -1165,7 +1165,8 @@
   display: block; width: 100%; padding: 0; text-align: left;
   font: inherit; color: inherit; cursor: pointer;
 }
-.junta-link:hover { border-color: var(--brass-dim); }
+/* sólo con mouse: en el celular el :hover queda pegado después de tocar y la tarjeta quedaba con borde dorado */
+@media (hover: hover) { .junta-link:hover { border-color: var(--brass-dim); } }
 .junta-foto { position: relative; }
 /* con foto: proporción 3:2 en vez de los 150 px fijos. Mientras carga queda el
    fondo #CFC3AB de siempre. */

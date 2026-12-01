@@ -454,7 +454,7 @@ function ResumenEvoChart({ evo, desde }: { evo: EvoEntry[]; desde: string | null
         {cur && <>
           <span className="evo-tt-cut">{cur.label}</span>
           <span className="evo-tt-item guard">{fmtN(cur.enGuarda)} en guarda</span>
-          <span className="evo-tt-item abier">{fmtN(cur.abiertas)} abiertas</span>
+          <span className="evo-tt-item abier">{fmtN(cur.abiertas)} {plural(cur.abiertas, 'abierta', 'abiertas')}</span>
           <span className="evo-tt-item comp">{fmtN(cur.compradas)} en total</span>
           {cur.edadAlAbrir != null &&
             <span className="evo-tt-item edad">{fmtN(cur.edadAlAbrir, 1)} años al abrir</span>}
@@ -1564,7 +1564,7 @@ export function PanelPuntaje({ barra, onClose, ficha, sufijo = '' }: {
       </div>
       <ListaCompacta key={barra.key}
         filas={barra.vinos.map(e => ({ key: claveVino(e), vino: e.vino, anada: e.anada, dato: `${fmtN(e.botellas)} bot.` }))}
-        verLabel={`Ver los ${fmtN(barra.vinos.length)} vinos`}
+        verLabel={barra.vinos.length === 1 ? 'Ver el vino' : `Ver los ${fmtN(barra.vinos.length)} vinos`}
         ficha={ficha} />
     </div>
   );
@@ -1628,7 +1628,7 @@ function CavaCasilleros({ total, destacadas, cols = 10, filas = 4 }: { total: nu
   return (
     <div className="cc">
       <svg className="cc-svg" viewBox={`0 0 ${ancho} ${alto}`} role="img"
-        aria-label={`${fmtN(destacadas)} de ${fmtN(total)} botellas son íconos`}>
+        aria-label={`${fmtN(destacadas)} de ${fmtN(total)} ${plural(total, 'botella', 'botellas')} ${destacadas === 1 ? 'es ícono' : 'son íconos'}`}>
         <rect x="1.25" y="1.25" width={ancho - 2.5} height={alto - 2.5} rx="3" fill="#6B4A2B" stroke="#4A321C" strokeWidth="2.5" />
         {Array.from({ length: CAS_N }, (_, i) => {
           const c = i < verdes ? CAS_VERDE : CAS_GRIS;
@@ -1989,7 +1989,7 @@ export function NorteSur({ G, sel, onPick, tam }: { G: GeoBloque; sel: string | 
         const nombre = <span className="ns-rot" style={{ fontWeight: on ? 700 : 400 }}>{p.provincia}</span>;
         return activa ? (
           <button key={p.provincia} type="button" className={'ns-fila' + (on ? ' on' : '')} data-prov={p.provincia} data-bot={p.enGuarda}
-            style={pos} aria-pressed={on} aria-label={`${p.provincia}, ${p.enGuarda} botellas en guarda`} onClick={() => onPick(p.provincia)}>
+            style={pos} aria-pressed={on} aria-label={`${p.provincia}, ${p.enGuarda} ${plural(p.enGuarda, 'botella', 'botellas')} en guarda`} onClick={() => onPick(p.provincia)}>
             {nombre}<span className="ns-n">{fmtN(p.enGuarda)}</span>
           </button>
         ) : (
@@ -2088,7 +2088,8 @@ function Geografia({ G, total, fichaDe }: {
   const restoBod = listaBod.slice(FILAS_BODEGAS);
   const unaSola = restoBod.filter(b => b.botellas === 1).length;
   const topBod = Math.max(1, ...listaBod.map(b => b.botellas));
-  const tituloLista = lugar ? `Las ${fmtN(listaBod.length)} bodegas de ${lugar.nombre}` : `Las ${fmtN(listaBod.length)} bodegas`;
+  const tituloLista = listaBod.length === 1 ? (lugar ? `La bodega de ${lugar.nombre}` : 'La bodega')
+    : lugar ? `Las ${fmtN(listaBod.length)} bodegas de ${lugar.nombre}` : `Las ${fmtN(listaBod.length)} bodegas`;
 
   const elegirFiltro = (f: { tipo: 'region' | 'provincia'; clave: string }) => {
     if (!verBodegas) return;
@@ -2142,7 +2143,7 @@ function Geografia({ G, total, fichaDe }: {
         cuerpo={
           <ListaCompacta key={b.bodega}
             filas={grupo.map(g => ({ key: g.key, vino: g.vino, anada: g.anada, anTxt: g.anTxt, bot: g.botellas, dato: g.vivino != null ? fmtN(g.vivino, 1) : '—' }))}
-            verLabel={`Ver los ${fmtN(grupo.length)} vinos`}
+            verLabel={grupo.length === 1 ? 'Ver el vino' : `Ver los ${fmtN(grupo.length)} vinos`}
             ficha={k => {
               const e = b.etiquetas.find(x => `${x.vino}|${x.anada ?? 'nv'}` === k);
               return e ? fichaDe(e.vino, e.anada, e.botellas) : null;
@@ -2966,12 +2967,12 @@ export default function ClubCava() {
 
     const datos = {
       cepas: {
-        num: fmtN(apiStats?.cepasCount ?? stats.cepas), palabra: 'cepas',
+        num: fmtN(apiStats?.cepasCount ?? stats.cepas), palabra: plural(apiStats?.cepasCount ?? stats.cepas, 'cepa', 'cepas'),
         sub: topTipo ? `${fmtN(topTipo.pct)}% ${topTipo.tipo}s` : '—',
       },
       geografia: {
-        num: fmtN(apiStats?.regionesCount ?? paisCount), palabra: 'regiones',
-        sub: `${fmtN(apiStats?.bodegasCount ?? stats.bods)} bodegas de ${fmtN(apiStats?.paisesCount ?? paisCount)} ${plural(apiStats?.paisesCount ?? paisCount, 'país', 'países')}`,
+        num: fmtN(apiStats?.regionesCount ?? paisCount), palabra: plural(apiStats?.regionesCount ?? paisCount, 'región', 'regiones'),
+        sub: `${fmtN(apiStats?.bodegasCount ?? stats.bods)} ${plural(apiStats?.bodegasCount ?? stats.bods, 'bodega', 'bodegas')} de ${fmtN(apiStats?.paisesCount ?? paisCount)} ${plural(apiStats?.paisesCount ?? paisCount, 'país', 'países')}`,
       },
       anadas: {
         num: edadGuarda != null ? fmtN(edadGuarda, 1) : '—', palabra: 'edad prom.',
@@ -3336,7 +3337,7 @@ export default function ClubCava() {
                     {esGrupo && profile.miembros > 0 && (
                       <div className="pf-miembros">
                         <span className="pf-circulos" aria-hidden="true"><i /><i /><i /></span>
-                        <span className="pf-miembros-n">{fmtN(profile.miembros)} miembros</span>
+                        <span className="pf-miembros-n">{fmtN(profile.miembros)} {plural(profile.miembros, 'miembro', 'miembros')}</span>
                       </div>
                     )}
                     {/* la cuota se define en USD y se muestra en pesos al dólar del mes (lo trae /api/cava); mientras carga no se muestra */}
@@ -3797,7 +3798,7 @@ export default function ClubCava() {
                   <div className="ic-izq">
                     <div className="ic-big">
                       <b>{fmtN(ic.botellas)}</b>
-                      <span>de {fmtN(ic.total)} botellas · {fmtN(ic.pct)}%</span>
+                      <span>de {fmtN(ic.total)} {plural(ic.total, 'botella', 'botellas')} · {fmtN(ic.pct)}%</span>
                     </div>
                     <CavaCasilleros total={ic.total} destacadas={ic.botellas} cols={calEscritorio ? 8 : 10} filas={calEscritorio ? 5 : 4} />
                   </div>
