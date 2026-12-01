@@ -10,6 +10,7 @@ export interface FilaBotella {
   pagado: number; sugerido: number; valorEst: number; gananciaEstiba: number; icono: boolean; formato: string;
   vino?: string; anada?: string; bodega?: string; cepa?: string;   // sólo para "Lo último que entró"
   pagadoArs?: number;   // Pagado ARS por botella (pesos del mes de compra); sin él, Compras usa Pagado USD × el dólar de ese mes
+  seCobraEn?: string;   // AAAA-MM: compra aparte de la cava del club. No gasta la cuota del mes (queda fuera de la cuenta); en Mes por mes va con "aparte"
 }
 export interface FilaConsumo { botella: string; cantidad: number; fecha: string; sugeridoHist: number }
 export interface PuntoValor { mes: string; compras: number; tomado: number; cava: number }   // mes = AAAA-MM, todo en USD acumulado
@@ -154,7 +155,7 @@ export interface MesCompras {
   futuro?: boolean;               // el primer mes de una cava que arranca el mes que viene (conArranque): sin compras ni deuda
 }
 // un vino de un mes con un solo precio por botella: cant × costo = lo pagado, cant × sug = a precio sugerido
-export interface FilaMes { vino: string; anada: string; cant: number; costo: number; sug: number }
+export interface FilaMes { vino: string; anada: string; cant: number; costo: number; sug: number; aparte?: boolean }   // aparte: comprada aparte (no suma en la cuenta del mes)
 export interface UltimaEtiqueta { vino: string; anada: string; bodega: string; cepa: string; botellas: number }
 export interface Regalo { vino: string; anada: string; bodega: string; cepa: string; botellas: number; origen: string }
 export interface InformeCompras {
@@ -177,13 +178,14 @@ export function calcularCompras(todas: FilaBotella[], hoy: string, cfg: ConfigCu
     const k = b.fecha.slice(0, 7);
     const m = porMes[k] ?? (porMes[k] = { costo: 0, sugerido: 0 });
     m.costo += b.cantidad * b.pagado; m.sugerido += b.cantidad * b.sugerido;
-    botMes[k] = (botMes[k] ?? 0) + b.cantidad;
+    const aparte = !!b.seCobraEn;   // compra aparte: aparece en Mes por mes (con "aparte"), pero no en la cuenta del mes
+    if (!aparte) botMes[k] = (botMes[k] ?? 0) + b.cantidad;
     if (b.cantidad > 0) {
       const vino = (b.vino ?? '').trim(), anada = String(b.anada ?? '').trim();
       const fs = filasMes[k] ?? (filasMes[k] = []);
-      const e = fs.find(f => f.vino.toLowerCase() === vino.toLowerCase() && f.anada === anada && Math.abs(f.costo - b.pagado) < 0.005 && Math.abs(f.sug - b.sugerido) < 0.005);
+      const e = fs.find(f => f.vino.toLowerCase() === vino.toLowerCase() && f.anada === anada && !!f.aparte === aparte && Math.abs(f.costo - b.pagado) < 0.005 && Math.abs(f.sug - b.sugerido) < 0.005);
       if (e) e.cant += b.cantidad;
-      else fs.push({ vino, anada, cant: b.cantidad, costo: b.pagado, sug: b.sugerido });
+      else fs.push({ vino, anada, cant: b.cantidad, costo: b.pagado, sug: b.sugerido, ...(aparte ? { aparte: true } : {}) });
     }
     costo += b.cantidad * b.pagado; sugerido += b.cantidad * b.sugerido; botellas += b.cantidad;
   }
@@ -193,6 +195,7 @@ export function calcularCompras(todas: FilaBotella[], hoy: string, cfg: ConfigCu
   // lo comprado en pesos, por mes (por botella redondeado al peso, como la tabla del Panel Admin)
   const compradoMes: Record<string, number> = {};
   for (const b of bots) {
+    if (b.seCobraEn) continue;   // lo comprado aparte se paga con la cuota del mes siguiente: no gasta la de este mes
     const k = b.fecha.slice(0, 7);
     const porBotella = Math.round(b.pagadoArs && b.pagadoArs > 0 ? b.pagadoArs : b.pagado * (dolarDe(k, dolares) ?? 0));
     compradoMes[k] = (compradoMes[k] ?? 0) + Math.round(b.cantidad) * porBotella;

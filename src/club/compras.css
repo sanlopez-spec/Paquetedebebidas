@@ -156,3 +156,6 @@
 .cc-elige { display: flex; align-items: flex-start; gap: 8px; line-height: 1.35; margin: 2px 0 0; padding-top: 7px; border-top: 1px solid #FFF8EC44; font-size: 13px; color: #FFF8EC; }
 .cc-elige-copa { flex: none; width: 16px; height: 16px; margin-top: 1px; color: #C9A35C; }
 @media (min-width: 900px) { .cc-elige { grid-column: 1 / -1; margin-top: 14px; } }
+
+/* Cava del club · Mes por mes: lo comprado aparte (no suma en la cuenta del mes) */
+.mp-tr .v .mp-aparte { margin-left: 6px; font-style: normal; font-size: 10.5px; font-weight: 600; letter-spacing: .02em; color: #6a4a4f; white-space: nowrap; }

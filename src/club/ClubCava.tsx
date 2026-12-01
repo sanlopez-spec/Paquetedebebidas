@@ -2372,14 +2372,14 @@ function DetalleMes({ m, filas, sinAnio }: { m: EntradaMes; filas: FilaMesDet[];
   const pos = (f: FilaMesDet) => orden.get(`${f.vino.toLowerCase()}|${f.anada}`) ?? 1e6;
   const rows = [...filas].sort((a, b) => pos(a) - pos(b) || a.vino.localeCompare(b.vino, 'es') || b.costo - a.costo);
   let cant = 0, costo = 0, sug = 0, usdC = 0, usdS = 0;
-  for (const f of rows) { cant += f.cant; costo += f.cant * vis(f.costo); sug += f.cant * vis(f.sug); usdC += f.cant * f.costo; usdS += f.cant * f.sug; }
+  for (const f of rows) { if (f.aparte) continue; cant += f.cant; costo += f.cant * vis(f.costo); sug += f.cant * vis(f.sug); usdC += f.cant * f.costo; usdS += f.cant * f.sug; }
   const pct = usdS > 0 ? Math.round((1 - usdC / usdS) * 100) : 0;
   return (
     <div className="mp" data-mp={m.mes}>
       <div className="mp-th"><span>Vino</span><span className="mp-an">Añada</span><span className="c">Cant.</span><span className="mp-sg">Sugerido</span><span className="p">Precio</span></div>
       {rows.map((f, i) => (
         <div key={i} className="mp-tr">
-          <span className="v"><b>{f.vino}</b>{f.anada && <small>{f.anada}</small>}</span>
+          <span className="v"><b>{f.vino}{f.aparte && <em className="mp-aparte" data-mp="aparte"> aparte</em>}</b>{f.anada && <small>{f.anada}</small>}</span>
           <span className="mp-an">{f.anada}</span>
           <span className="c">{fmtN(f.cant)}</span>
           <span className="mp-sg">{f.sug > 0 && <s>{$(vis(f.sug))}</s>}</span>
@@ -2398,8 +2398,9 @@ function DetalleMes({ m, filas, sinAnio }: { m: EntradaMes; filas: FilaMesDet[];
 
 // ── acordeón de meses (Compras) ────────────────────────────────────
 // lo que cuesta un mes tal cual se ve: cada precio por botella, redondeado como formatMonto, × la cantidad (cabecera, pie y año suman lo mismo)
-const costoMesVisto = (filas: FilaMesDet[], vis: (usd: number) => number) => filas.reduce((a, f) => a + f.cant * vis(f.costo), 0);
-type FilaMesDet = { vino: string; anada: string; cant: number; costo: number; sug: number };
+// lo comprado aparte (cava del club) aparece en el detalle con "aparte", pero no suma en la cuenta del mes: se paga con la cuota del mes siguiente
+const costoMesVisto = (filas: FilaMesDet[], vis: (usd: number) => number) => filas.reduce((a, f) => a + (f.aparte ? 0 : f.cant * vis(f.costo)), 0);
+type FilaMesDet = { vino: string; anada: string; cant: number; costo: number; sug: number; aparte?: boolean };
 function AcordeonMeses({ meses, montoPorMes, filasMes, sinAnio = false }: {
   filasMes?: Record<string, FilaMesDet[]>;
   meses: EntradaMes[]; montoPorMes?: Record<string, number>; sinAnio?: boolean;   // Mes por mes: "Septiembre" (el año ya está en el selector) y cada vino en un solo renglón, sin la bodega

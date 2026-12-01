@@ -10,6 +10,7 @@
 // `consumos`: lo abierto, uno por consumo, con su precio sugerido y su costo (para la tarjeta "Valor" del informe de Consumos).
 // Es plata: sale sólo de acá (con sesión de socio de la cava o Admin), nunca de api/cava.ts.
 import { hoyAR } from './_lib/hoy.js';
+import { handlerCavaClub } from './_lib/cava-club.js';
 import { FLD, TBL, cavasDe, listar, sesionDe } from './_lib/sesion.js';
 
 // Consumos: Costo USD (rollup) y los lookups del vino; Botellas: Vivino; Juntadas: para saber de qué juntada es cada consumo
@@ -28,6 +29,8 @@ const vacio = (): Montos => ({ pagaste: 0, valorHoy: 0, ahorroClub: 0, sumaGuard
 const redondear = (m: Montos): Montos => ({ pagaste: r2(m.pagaste), valorHoy: r2(m.valorHoy), ahorroClub: r2(m.ahorroClub), sumaGuarda: r2(m.sumaGuarda) });
 
 export default async function handler(req: any, res: any) {
+  // la cava del club (lectura y asignar / comprar): vive acá para no sumar funciones (api/_lib/cava-club.ts)
+  if (req.query?.accion === 'cava-club') return handlerCavaClub(req, res);
   res.setHeader('Cache-Control', 'private, no-store');
   if (req.method !== 'GET') return res.status(405).json({ error: 'Método no permitido' });
   try {
@@ -42,7 +45,7 @@ export default async function handler(req: any, res: any) {
 
     const bots = await listar(TBL.botellas, [FLD.bVino, FLD.bAnada, FLD.bCava, FLD.bEnGuarda,
       FLD.bPagadoUSD, FLD.bValorUSD, FLD.bGananciaClub, FLD.bGananciaEstiba,
-      FLD.bComprada, FLD.bPosicion, FLD.bOrigen, FLD.bFecha, FLD.bSugeridoUSD, FLD.bIcono, FLD.bFormato, FLD.bBodega, FLD.bCepa, B_VIVINO, FLD.bPagadoARS]);
+      FLD.bComprada, FLD.bPosicion, FLD.bOrigen, FLD.bFecha, FLD.bSugeridoUSD, FLD.bIcono, FLD.bFormato, FLD.bBodega, FLD.bCepa, B_VIVINO, FLD.bPagadoARS, FLD.bSeCobraEn]);
     const delaCava = bots.filter(b => (b.fields[FLD.bCava] ?? []).includes(cavaId));
     const num1 = (v: any) => Number(Array.isArray(v) ? v[0] : v) || 0;
     const txt = (v: any) => String(Array.isArray(v) ? v[0] ?? '' : v?.name ?? v ?? '');
@@ -50,7 +53,7 @@ export default async function handler(req: any, res: any) {
       id: b.id, origen: txt(f[FLD.bOrigen]), cantidad: num1(f[FLD.bComprada]), enGuarda: num1(f[FLD.bEnGuarda]), fecha: String(f[FLD.bFecha] ?? ''),
       pagado: num1(f[FLD.bPagadoUSD]), sugerido: num1(f[FLD.bSugeridoUSD]), valorEst: num1(f[FLD.bValorUSD]), gananciaEstiba: num1(f[FLD.bGananciaEstiba]),
       icono: !!f[FLD.bIcono], formato: txt(f[FLD.bFormato]),
-      vino: String(f[FLD.bVino] ?? ''), anada: String(f[FLD.bAnada] ?? ''), bodega: txt(f[FLD.bBodega]), cepa: txt(f[FLD.bCepa]), pagadoArs: num1(f[FLD.bPagadoARS]) }; });
+      vino: String(f[FLD.bVino] ?? ''), anada: String(f[FLD.bAnada] ?? ''), bodega: txt(f[FLD.bBodega]), cepa: txt(f[FLD.bCepa]), pagadoArs: num1(f[FLD.bPagadoARS]), seCobraEn: String(f[FLD.bSeCobraEn] ?? '').trim() }; });
     const idsCava = new Set(filas.map(b => b.id));
     const cons = await listar(TBL.consumos, [FLD.kBotella, FLD.kCantidad, FLD.kFecha, FLD.kSugeridoHist, K.costo, K.vino, K.anada, K.cepa, K.tipo, K.bodega]);
     const filasCons: FilaConsumo[] = cons.filter(c => (c.fields[FLD.kBotella] ?? []).some((i: string) => idsCava.has(i))).map(c => ({

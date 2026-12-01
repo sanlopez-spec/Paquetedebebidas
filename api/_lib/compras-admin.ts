@@ -19,7 +19,7 @@ export const B = {
   formato: FLD.bFormato, cantidad: FLD.bComprada, fecha: FLD.bFecha, pagadoArs: 'fld7kmHUsYsQrMPxv', sugeridoArs: 'fldhhYrxkUpjTKEb9',
   consumidas: 'fldD5WKffD2MD03z8', vivino: 'fldWS6koVIWrXerQv', mailEscaso: 'fldjh8EXc4sIYKyd6', mesTc: 'fld8zKmDSDftsrf2K', tcValor: 'fldhi9rlfEJdnylCY', pagadoUsd: FLD.bPagadoUSD, sugeridoUsd: FLD.bSugeridoUSD,
   costoHist: 'fldJPYJKSz31wkRj5', sugeridoHist: 'fldFGPcRrjiciZyk7', origen: FLD.bOrigen, provincia: 'fld4xdlvVVkMasePd', linea: 'fldjrlB7S79dZzU00', icono: FLD.bIcono,
-  enGuarda: FLD.bEnGuarda, valorEst: FLD.bValorUSD, gananciaEstiba: FLD.bGananciaEstiba,
+  enGuarda: FLD.bEnGuarda, valorEst: FLD.bValorUSD, gananciaEstiba: FLD.bGananciaEstiba, seCobraEn: FLD.bSeCobraEn,
 } as const;
 const CAMPOS = Object.values(B);
 
@@ -91,7 +91,7 @@ export async function comprasMes(cavaId: string, mesPedido?: string) {
   const filas: FilaBotella[] = delaCava.map(b => { const x = b.fields; return {
     id: b.id, origen: txt(x[B.origen]), cantidad: num(x[B.cantidad]), enGuarda: num(x[B.enGuarda]), fecha: String(x[B.fecha] ?? ''),
     pagado: num(x[B.pagadoUsd]), sugerido: num(x[B.sugeridoUsd]), valorEst: num(x[B.valorEst]), gananciaEstiba: num(x[B.gananciaEstiba]),
-    icono: !!x[B.icono], formato: txt(x[B.formato]), vino: String(x[B.vino] ?? ''), anada: String(x[B.anada] ?? ''), bodega: txt(x[B.bodega]), cepa: txt(x[B.cepa]), pagadoArs: num(x[B.pagadoArs]) }; });
+    icono: !!x[B.icono], formato: txt(x[B.formato]), vino: String(x[B.vino] ?? ''), anada: String(x[B.anada] ?? ''), bodega: txt(x[B.bodega]), cepa: txt(x[B.cepa]), pagadoArs: num(x[B.pagadoArs]), seCobraEn: String(x[B.seCobraEn] ?? '').trim() }; });
   const cf = cava.fields, cuotaRaw = Number(cf[FLD.cCuota]);
   const cuota = Number.isFinite(cuotaRaw) && cuotaRaw > 0 ? cuotaRaw : null;
   // la cuota por socio en pesos de cada mes ("Guarda por mes", como Cuotas) y cuántos socios la pagan (como panel.ts)
@@ -134,7 +134,7 @@ async function lineaPorId(id: string) {
 }
 
 // el registro del Tipo de cambio de un mes (si hay dos, el creado primero, como dolar.ts)
-async function tipoDeCambio(mes: string): Promise<string> {
+export async function tipoDeCambio(mes: string): Promise<string> {
   const rs = (await listar(T_CAMBIO, [F_TC_MES], `{Mes}='${mes}'`)).sort((a, z) => String(a.createdTime).localeCompare(String(z.createdTime)));
   if (!rs[0]) throw new Mal(`No hay dólar cargado para ${mes}.`, 409);
   return rs[0].id;
