@@ -1231,8 +1231,10 @@ export default function Consumos({ datos, cargando, esGrupo, cepas, abrirFicha, 
     <div className="cons-sec" data-cons="raiz" style={{ ['--sec-c' as string]: COLOR_CONS }}>
       {soloInforme ? null : individual && priv ? (<>
         {cabParte('Tus aperturas', botonAbrir)}
-        {enGuarda === 0 && !priv.individuales.length
-          ? <div className="cons-vacio" data-cons="vacio-individual"><svg aria-hidden="true"><use href="#nv-consumos" /></svg><span>Cuando tengas vinos en tu cava, anotá acá cada botella que abras y puntuala.</span></div>
+        {!priv.individuales.length
+          ? <div className="cons-vacio" data-cons="vacio-individual"><svg aria-hidden="true"><use href="#nv-consumos" /></svg><span>{enGuarda === 0
+            ? 'Cuando tengas vinos en tu cava, anotá acá cada botella que abras y puntuala.'
+            : priv.esDueno ? 'Todavía no abriste botellas. Cuando abras una, tocá «+ Abrir botella» y puntuala.' : 'Todavía no se abrió ninguna botella de esta cava.'}</span></div>
           : <ListadoIndividual e={priv} cavaTxt={acc?.cavaTxt ?? ''} onPuntuar={c => acc?.puntuar(c, priv.esDueno)} onAbrir={() => abrirBotella?.()} onDeshacer={c => acc?.deshacer(c)} sinBoton />}
       </>) : (<>
       {(() => {

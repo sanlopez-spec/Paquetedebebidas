@@ -213,3 +213,5 @@ span.cj-vino-abre { cursor: default; }
 .jt-foto { position: relative; }
 .jt-tacho { position: absolute; top: 8px; right: 8px; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 999px; background: rgba(36,19,24,.62); color: #fff; cursor: pointer; }
 .jt-tacho:hover { background: rgba(142,36,48,.9); }
+/* cada mes de "Tus aperturas" es un <section>: le caía `.club-root section` de la landing (52 a 66 px arriba y abajo y una línea) */
+.club-root .ji-mes { padding: 0; border-bottom: 0; }

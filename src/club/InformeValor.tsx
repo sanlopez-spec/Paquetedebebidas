@@ -8,7 +8,7 @@ import type { InformeValor } from './montos';
 import { MessageCircle, PiggyBank } from 'lucide-react';
 import { useSesion } from './Sesion';
 import { WA, urlRelevamiento } from './Colecciones';
-import { BotonEmpezar } from './Compras';
+import { urlEmpezar } from './Compras';
 import { MontoGrande, ValorHoy, cuentaDeValor } from './TarjetaValor';
 import AvisoSeccion, { guardarHito, leerHito } from './AvisoSeccion';
 import { hitoTxt, hitoValor } from './avisos';
@@ -161,7 +161,7 @@ function SinCompras({ inf, conCuota, mes, afuera }: { inf: InformeValor; conCuot
         : 'Las botellas que cargás vos no tienen precio. Lo que compra el club, sí: acá vas a ver lo que costó, lo que ahorraste y lo que suma la guarda.'}</p>
       {conCuota
         ? <p className="tv-afuera vi-sin-plan" data-vi="plan">Tu plan {plan}: hasta {tope} % de descuento sobre el precio de bodega.</p>
-        : <BotonEmpezar />}
+        : <a className="col-rel-btn" data-cm="empezar" href={urlEmpezar()} target="_blank" rel="noopener noreferrer">Quiero empezar</a>}
       {afuera >= 20 && (
         <p className="tv-afuera vi-sin-afuera" data-vi="afuera">
           Tus {fmtN(afuera)} botellas de afuera no tienen precio cargado · <a href={urlRelevamiento(afuera)} target="_blank" rel="noopener noreferrer">Pedir relevamiento</a>
