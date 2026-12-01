@@ -20,7 +20,7 @@ import PantallaValor from './InformeValor';
 import SelectorFlechas from './SelectorFlechas';
 import { PiggyBank } from 'lucide-react';
 import { TarjetaMeses, BarraAsignado, progresoMes, BloqueCuotas, LoUltimoQueEntro, RegalosYAportes, InvitacionClub } from './Compras';
-import { EntradaCavaClub, asignaHasta10, avisoInicioClub, nombreMes as nombreMesClub, useCavaClub } from './CavaClub';
+import { EntradaCavaClub, PantallaCavaClub, asignaHasta10, avisoInicioClub, nombreMes as nombreMesClub, useCavaClub } from './CavaClub';
 import { useLocation, useNavigate } from 'react-router';
 import './club.css';
 import './tablero.css';
@@ -3467,6 +3467,11 @@ export default function ClubCava() {
           const hayUltimo = !!ci && ci.ultimas.length > 0;
           const enCava = !!avisoC?.vino && avisoC.anada != null && rows.some(r => r.vino.toLowerCase() === avisoC.vino!.toLowerCase() && r.an === avisoC.anada);
           const botonC = !avisoC ? undefined : avisoC.caso !== 'ingreso' && enCava ? 'Ver el vino' : hayUltimo ? 'Ver cuáles' : undefined;
+          // #compras/club: la pantalla de la cava del club (sólo si está activa para esta cava; si no, Compras de siempre)
+          if (ruta.detalle === 'club' && club.l) return (
+            <PantallaCavaClub l={club.l} accion={club.accion} onVolver={() => goSection('compras')}
+              panel={pp => <PanelDetalle clave={pp.clave} titulo={pp.titulo} subtitulo={pp.subtitulo} cajas={pp.cajas} lineas={pp.lineas} cuerpo={pp.cuerpo} onClose={pp.onClose} />} />
+          );
           return (
             <>
               {avisoC && !avCerrado(avisoC.clave) && avisoC.caso === 'escaso' && (
