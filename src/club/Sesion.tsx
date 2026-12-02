@@ -178,7 +178,8 @@ export function BotonSesion({ variante = 'oscuro', abrirAlCargar = false }: { va
   const primero = s.usuario.nombre.split(' ')[0] || 'Socio';
   return (
     <span className={`ses-slot ses-${variante} ses-dentro`}>
-      <MenuSocio nombre={primero} email={s.usuario.email} admin={s.usuario.admin} flecha={variante === 'oscuro' ? '▼' : '▾'} />
+      <MenuSocio nombre={primero} email={s.usuario.email} admin={s.usuario.admin} flecha={variante === 'oscuro' ? '▼' : '▾'}
+        plan={s.cavas.some(c => c.propia && !esGrupal(c))} />
     </span>
   );
 }
@@ -189,8 +190,14 @@ function abrirPanelAdmin() {
   else window.location.assign('/club/cava#admin');
 }
 
-// El nombre del socio abre un menú chico con "Salir" (así no queda al lado de la ✕ del tablero)
-function MenuSocio({ nombre, email, admin, flecha }: { nombre: string; email: string; admin: boolean; flecha: string }) {
+// Tu plan (#plan): desde la cava se cambia el hash; desde la landing se va a la página de la cava
+export function irATuPlan() {
+  if (window.location.pathname === '/club/cava') window.location.hash = 'plan';
+  else window.location.assign('/club/cava#plan');
+}
+
+// El nombre del socio abre un menú chico con "Tu plan" (si tiene cava personal), "Panel Admin" (Admin) y "Salir" (así no queda al lado de la ✕ del tablero)
+function MenuSocio({ nombre, email, admin, flecha, plan }: { nombre: string; email: string; admin: boolean; flecha: string; plan: boolean }) {
   const [abierto, setAbierto] = useState(false);
   const caja = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -209,6 +216,7 @@ function MenuSocio({ nombre, email, admin, flecha }: { nombre: string; email: st
       {abierto && (
         <span className="ses-menu" role="menu" data-ses="menu">
           <span className="ses-menu-mail">{email}</span>
+          {plan && <button type="button" role="menuitem" data-ses="tu-plan" onClick={() => { setAbierto(false); irATuPlan(); }}>Tu plan</button>}
           {admin && <button type="button" role="menuitem" data-ses="panel-admin" onClick={() => { setAbierto(false); abrirPanelAdmin(); }}>Panel Admin</button>}
           <button type="button" role="menuitem" className="ses-salir-item" data-ses="salir" onClick={() => { setAbierto(false); salir(); }}>Salir</button>
         </span>

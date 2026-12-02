@@ -51,6 +51,9 @@
 .club-root .tp-nota { margin: 10px 0 0; max-width: none; text-align: center; font-size: 12px; line-height: 1.4; color: #6a4a4f; }
 .club-root .tp-escribinos { display: block; margin-top: 16px; font-size: 12.5px; font-weight: 600; color: #85631E; text-decoration: none; }
 
+/* las entradas a Tu plan que eran links y ahora son botones (Valor: "Quiero pasar a Gran Reserva") */
+.club-root .vi-gr-btn.tp-entrada { width: 100%; border: 0; cursor: pointer; }
+
 @media (min-width: 900px) {
   .club-root .tp { margin: 0 auto; }
   .tp-ops { grid-template-columns: repeat(6, minmax(0, 1fr)); }

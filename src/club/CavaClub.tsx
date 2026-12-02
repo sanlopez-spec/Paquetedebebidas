@@ -4,8 +4,8 @@
 // Mientras no haya productos visibles (o la cava no esté habilitada) la lectura viene "inactiva" y no se ve nada de esto.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { EVT_PLAN, formatPesos, recargarMontos, type ComprasMes } from './montos';
-import { WA } from './Colecciones';
-import { BarraAsignado, BotonEmpezar, pesosCentena, urlEmpezar } from './Compras';
+import { MessageCircle } from 'lucide-react';
+import { BarraAsignado, pesosCentena } from './Compras';
 import './cava-club.css';
 
 export type Plan = 'Reserva' | 'Gran Reserva';
@@ -30,10 +30,6 @@ const numMes = (ym: string) => Number(ym.slice(5, 7)) || 1;
 const $ = (n: number) => formatPesos(Math.round(n));
 const vinos = (n: number) => `${n} ${n === 1 ? 'vino' : 'vinos'}`;
 const viv = (v: number) => v.toFixed(1).replace('.', ',');
-const MENSAJE_GR = 'Hola Santiago, quiero pasar mi cava a Gran Reserva.';   // el mismo de "Quiero pasar a Gran Reserva" de Valor
-const urlGranReserva = () => `https://wa.me/${WA}?text=${encodeURIComponent(MENSAJE_GR)}`;
-// el WhatsApp de "pasate a Gran Reserva": Reserva → pasar; sin plan → empezar
-const urlPlan = (plan: Plan | null) => (plan ? urlGranReserva() : urlEmpezar());
 
 // ── la lectura y las acciones ──
 export function useCavaClub(cavaId: string | null) {
@@ -93,8 +89,9 @@ export const avisoInicioClub = (l: ClubActiva | null) => !!l && l.asignar && (l.
 
 // ── la pantalla ──
 type Panel = (p: { clave: string; titulo: string; subtitulo: string; cajas: { n: string; l: string }[]; lineas: ReactNode[]; cuerpo?: ReactNode; onClose: () => void }) => ReactNode;
-export function PantallaCavaClub({ l, accion, onVolver, panel }: {
-  l: ClubActiva; accion: (producto: string, tipo: Tipo, delta: 1 | -1) => Promise<string | null>; onVolver: () => void; panel: Panel;
+// onPlan: abre Tu plan (#plan), donde se sube el plan ("Pagá $X menos…", los escasos bloqueados y "Quiero empezar")
+export function PantallaCavaClub({ l, accion, onVolver, panel, onPlan }: {
+  l: ClubActiva; accion: (producto: string, tipo: Tipo, delta: 1 | -1) => Promise<string | null>; onVolver: () => void; panel: Panel; onPlan: () => void;
 }) {
   const conCuota = l.modo === 'cuota';
   // Asignar se puede elegir del 1 al 10 (antes de las 20 h del 1 se ve, con los botones apagados); desde el 11 queda con candado
@@ -244,7 +241,7 @@ export function PantallaCavaClub({ l, accion, onVolver, panel }: {
         {!sinStock && (p.bloqueado ? (
           <div className="ccl-esc-bloq" data-ccl="bloqueado">
             <p><svg className="lk" aria-hidden="true"><use href="#lock" /></svg>{l.plan ? `Disponible para el plan Reserva desde el ${l.diaEscasos} 3 a las 20 h.` : `Disponible desde el ${l.diaEscasos} 3 a las 20 h.`}</p>
-            <a href={urlPlan(l.plan)} target="_blank" rel="noopener noreferrer" data-ccl="pasate">{l.plan ? 'Pasate a Gran Reserva para asignarlo hoy ›' : 'Empezá con Gran Reserva para comprarlo hoy ›'}</a>
+            <button type="button" className="ccl-link-plan" onClick={onPlan} data-ccl="pasate">{l.plan ? 'Pasate a Gran Reserva para asignarlo hoy ›' : 'Empezá con Gran Reserva para comprarlo hoy ›'}</button>
           </div>
         ) : <div className="ccl-esc-acc">{accionDe(p, true)}</div>)}
       </div>
@@ -271,7 +268,7 @@ export function PantallaCavaClub({ l, accion, onVolver, panel }: {
             <div className="ccl-sug">{l.plan ? <><s>{$(p.sugerido)}</s>{p.pct > 0 && <span className="ccl-pct">−{p.pct} %</span>}</> : <span className="ccl-sinplan">Sin plan</span>}</div>
             <div className="ccl-precio" data-ccl="precio">{$(p.precio)}</div>
             {l.plan !== 'Gran Reserva' && p.precio > p.precioGR && (
-              <a className="ccl-gr" href={urlPlan(l.plan)} target="_blank" rel="noopener noreferrer" data-ccl="menos-gr">Pagá {$(p.precio - p.precioGR)} menos con Gran Reserva ›</a>
+              <button type="button" className="ccl-gr" onClick={onPlan} data-ccl="menos-gr">Pagá {$(p.precio - p.precioGR)} menos con Gran Reserva ›</button>
             )}
             <div className="ccl-acc">{accionDe(p)}</div>
           </div>
@@ -310,7 +307,7 @@ export function PantallaCavaClub({ l, accion, onVolver, panel }: {
           {!conCuota && (
             <div className="vi-gr ccl-inv" data-ccl="invitacion">
               <p><b>Con plan, <em>hasta 40 % menos</em>.</b><span>Y el club compra por vos.</span></p>
-              <BotonEmpezar />
+              <button type="button" className="vi-gr-btn ccl-inv-btn" data-cm="empezar" onClick={onPlan}><MessageCircle size={17} strokeWidth={2} aria-hidden="true" />Quiero empezar</button>
             </div>
           )}
         </div>

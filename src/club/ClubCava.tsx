@@ -3505,7 +3505,7 @@ export default function ClubCava() {
           const botonC = !avisoC ? undefined : avisoC.caso !== 'ingreso' && enCava ? 'Ver el vino' : hayUltimo ? 'Ver cuáles' : undefined;
           // #compras/club: la pantalla de la cava del club (sólo si está activa para esta cava; si no, Compras de siempre)
           if (ruta.detalle === 'club' && club.l) return (
-            <PantallaCavaClub l={club.l} accion={club.accion} onVolver={() => goSection('compras')}
+            <PantallaCavaClub l={club.l} accion={club.accion} onVolver={() => goSection('compras')} onPlan={abrirPlan}
               panel={pp => <PanelDetalle clave={pp.clave} titulo={pp.titulo} subtitulo={pp.subtitulo} cajas={pp.cajas} lineas={pp.lineas} cuerpo={pp.cuerpo} onClose={pp.onClose} />} />
           );
           return (

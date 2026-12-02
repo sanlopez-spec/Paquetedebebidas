@@ -6,8 +6,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { enMillones, useDinero, useMontos } from './montos';
 import type { InformeValor } from './montos';
 import { MessageCircle, PiggyBank } from 'lucide-react';
-import { useSesion } from './Sesion';
-import { WA, urlRelevamiento } from './Colecciones';
+import { irATuPlan, useSesion } from './Sesion';
+import { urlRelevamiento } from './Colecciones';
 import { urlEmpezar } from './Compras';
 import { MontoGrande, ValorHoy, cuentaDeValor } from './TarjetaValor';
 import AvisoSeccion, { guardarHito, leerHito } from './AvisoSeccion';
@@ -57,7 +57,6 @@ function Descuento({ inf, grupal }: { inf: InformeValor; grupal: boolean }) {
 // (esta pantalla sólo existe con sesión). Repite la forma del descuento de arriba: el 40 % debajo del % y, en desktop, el botón debajo de
 // la franja del ahorro. La × la oculta 90 días en este navegador, por persona; si el navegador no deja guardar, la tarjeta se muestra.
 const OCULTA_DIAS = 90;
-const MENSAJE_GR = 'Hola Santiago, quiero pasar mi cava a Gran Reserva.';
 const claveOculta = (quien: string) => `edb-club-gr-oculta:${quien}`;
 function ocultaHasta(quien: string): number { try { return Number(localStorage.getItem(claveOculta(quien))) || 0; } catch { return 0; } }
 function InvitacionGranReserva() {
@@ -82,9 +81,9 @@ function InvitacionGranReserva() {
         </div>
       </div>
       <div className="vi-gr-acc">
-        <a className="vi-gr-btn" data-vi="gr-wa" href={`https://wa.me/${WA}?text=${encodeURIComponent(MENSAJE_GR)}`} target="_blank" rel="noopener noreferrer">
+        <button type="button" className="vi-gr-btn tp-entrada" data-vi="gr-wa" onClick={irATuPlan}>
           <MessageCircle size={17} strokeWidth={2} aria-hidden="true" />Quiero pasar a Gran Reserva
-        </a>
+        </button>
         <p className="vi-gr-letra">Desde USD 100 por mes en compras.</p>
       </div>
       <button type="button" className="vi-gr-x" data-vi="gr-x" aria-label="Ocultar por ahora" onClick={ocultar}>×</button>
