@@ -72,7 +72,8 @@ export function verticalesDe(filas: any[], mesHoy: string, ignorarMarcas = false
       clave, vino: sinFormato(primera.vino), bodega: primera.bodega, region: primera.region,
       anios: detalle,
       botellas: detalle.reduce((t, a) => t + a.botellas, 0),
-      sumadas: nuevas, yaExistia: nuevas < anios.length,
+      // ya existía si, sin contar las nuevas, la cava ya tenía una vertical (3 o más añadas); con 0, 1 o 2 nace con esta compra
+      sumadas: nuevas, yaExistia: anios.length - nuevas >= MIN_COLECCION,
       pendiente: nuevas > 0,
       disparan: disparan.map(b => b.id),
       mandado: ultimoMail && reciente(ultimoMail) ? ultimoMail : null,

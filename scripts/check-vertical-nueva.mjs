@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-// Humo de "Compras 17: en el mail de vertical, 'nueva' sólo para lo que compró el club". SIN Airtable ni Resend reales (ningún mail sale):
-// Airtable es una base en memoria y Resend se intercepta. Mes en curso: diciembre 2026 (reloj fijo).
+// Humo de "Compras 17 y 18: en el mail de vertical, 'nueva' sólo para lo que compró el club, y el asunto según las añadas que ya había".
+// SIN Airtable ni Resend reales (ningún mail sale): Airtable es una base en memoria y Resend se intercepta. Mes: diciembre 2026 (reloj fijo).
 //   node scripts/check-vertical-nueva.mjs
-//   1. cava #005: 2019 "Aporte socio" (2 botellas) + 2022, 2023 y 2024 "Compra club", todas ingresadas en diciembre
-//   2. cava #002: 2022, 2023 y 2024 "Compra club" ingresadas en noviembre
+//   1. cava #005: 2019 "Aporte socio" (2 botellas) + 2022, 2023 y 2024 "Compra club", todas ingresadas en diciembre (1 añada previa)
+//   2. cava #002: 2022, 2023 y 2024 "Compra club" ingresadas en noviembre (0 previas)
+//   3. 2 añadas previas + 1 nueva: la vertical nace con esta compra
+//   4. 3 añadas previas + 1 nueva: la vertical ya existía y suma una añada
 import { writeFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
@@ -59,8 +61,8 @@ async function correr(cava, botellas) {
 const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const resultados = [];
 const cinco = await correr('Cava #005', [bot(2019, '2026-12', 'Aporte socio', 2), bot(2022, '2026-12'), bot(2023, '2026-12'), bot(2024, '2026-12')]);
-resultados.push(check('1. #005: "Tu colección vertical de El Enemigo Malbec suma 3 añadas", "nueva" sólo en 2022, 2023 y 2024, "4 añadas · 5 botellas", marcas sólo en esas 3, y no se repite',
-  cinco.enviados === 1 && cinco.asunto === 'Tu colección vertical de El Enemigo Malbec suma 3 añadas' && igual(cinco.html, [2022, 2023, 2024])
+resultados.push(check('1. #005: "Tu cava acaba de sumar una colección vertical", "nueva" sólo en 2022, 2023 y 2024, "4 añadas · 5 botellas", marcas sólo en esas 3, y no se repite',
+  cinco.enviados === 1 && cinco.asunto === 'Tu cava acaba de sumar una colección vertical' && igual(cinco.html, [2022, 2023, 2024])
     && cinco.texto === '2019 · 2022 (nueva) · 2023 (nueva) · 2024 (nueva)' && cinco.pie === '4 añadas · 5 botellas' && igual(cinco.marcadas, [2022, 2023, 2024]) && cinco.repetidos === 0,
   JSON.stringify(cinco)));
 const dos = await correr('Cava #002', [bot(2022, '2026-11'), bot(2023, '2026-11'), bot(2024, '2026-11')]);
@@ -68,6 +70,16 @@ resultados.push(check('2. #002: "Tu cava acaba de sumar una colección vertical"
   dos.enviados === 1 && dos.asunto === 'Tu cava acaba de sumar una colección vertical' && igual(dos.html, [2022, 2023, 2024])
     && dos.texto === '2022 (nueva) · 2023 (nueva) · 2024 (nueva)' && dos.pie === '3 añadas · 3 botellas' && igual(dos.marcadas, [2022, 2023, 2024]) && dos.repetidos === 0,
   JSON.stringify(dos)));
+const tres = await correr('Cava #001', [bot(2020, '2026-05'), bot(2021, '2026-05'), bot(2022, '2026-12')]);
+resultados.push(check('3. 2 añadas previas + 1 nueva: "Tu cava acaba de sumar una colección vertical", "nueva" y marca sólo en la que entró',
+  tres.enviados === 1 && tres.asunto === 'Tu cava acaba de sumar una colección vertical' && igual(tres.html, [2022])
+    && tres.texto === '2020 · 2021 · 2022 (nueva)' && tres.pie === '3 añadas · 3 botellas' && igual(tres.marcadas, [2022]) && tres.repetidos === 0,
+  JSON.stringify(tres)));
+const cuatro = await correr('Cava #001', [bot(2019, '2026-05'), bot(2020, '2026-05'), bot(2021, '2026-05'), bot(2022, '2026-12')]);
+resultados.push(check('4. 3 añadas previas + 1 nueva: "Tu colección vertical de El Enemigo Malbec suma una añada" y sólo la nueva dice "nueva"',
+  cuatro.enviados === 1 && cuatro.asunto === 'Tu colección vertical de El Enemigo Malbec suma una añada' && igual(cuatro.html, [2022])
+    && cuatro.texto === '2019 · 2020 · 2021 · 2022 (nueva)' && cuatro.pie === '4 añadas · 4 botellas' && igual(cuatro.marcadas, [2022]) && cuatro.repetidos === 0,
+  JSON.stringify(cuatro)));
 const ok = resultados.filter(Boolean).length;
-console.log(`\n${ok}/2`);
-process.exit(ok === 2 ? 0 : 1);
+console.log(`\n${ok}/4`);
+process.exit(ok === 4 ? 0 : 1);

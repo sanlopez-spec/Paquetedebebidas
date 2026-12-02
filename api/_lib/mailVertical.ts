@@ -7,7 +7,7 @@ export interface VerticalMail {
   vino: string; bodega: string; region: string;
   anios: { an: number; botellas: number; nueva: boolean }[];   // de la más vieja a la más nueva
   botellas: number;
-  yaExistia: boolean;       // tiene al menos una añada que no es "nueva" (el asunto dice cuántas suma)
+  yaExistia: boolean;       // ya había 3 o más añadas que no son "nueva": el asunto dice cuántas suma; si no, la vertical nace ahora
   sumadas: number;          // cuántas añadas son "nueva"
 }
 
