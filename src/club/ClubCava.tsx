@@ -2602,8 +2602,8 @@ export default function ClubCava() {
   const cavaPedida = cavaAct && !(esGrupal(cavaAct) && cavaAct.nombre.includes('001')) ? cavaAct.id : null;
   // la cava del club: sólo cavas individuales de la persona (el servidor valida todo; si no aplica, viene inactiva y no se ve nada)
   const club = useCavaClub(cavaAct && !esGrupal(cavaAct) && cavaAct.propia ? cavaAct.id : null);
-  // Tu plan: se lee al abrir #plan (la cava elegida, si es su cava personal; si no, la primera)
-  const tuPlan = useTuPlan(ruta.s === 'plan' && !!ses.sesion, ses.cavaId ?? null);
+  // Tu plan: se lee al abrir #plan (todas las cavas de la persona; el editor abre en la elegida si se puede)
+  const tuPlan = useTuPlan(ruta.s === 'plan' && !!ses.sesion);
   const cavaPrevia = useRef(cavaPedida);
   useEffect(() => {
     if (cavaPrevia.current === cavaPedida) return;
@@ -3417,6 +3417,7 @@ export default function ClubCava() {
           ? <PantallaTuPlan l={tuPlan.l} error={tuPlan.error} pedir={tuPlan.pedir} deClub={vieneDeClub}
               onVolver={() => (desdePlan ? goSection(desdePlan.s, desdePlan.detalle) : goSection(''))}
               onVolverClub={() => goSection('compras', 'club')}
+              cavaSel={ses.cavaId ?? null} onAdminCava={id => { window.location.hash = 'admin/' + id; }}
               panel={pp => <PanelDetalle clave={pp.clave} titulo={pp.titulo} subtitulo={pp.subtitulo} cajas={pp.cajas} lineas={pp.lineas} cuerpo={pp.cuerpo} onClose={pp.onClose} />} />
           : <div className="tshell"><div className="tpanel"><EstadoVacio /></div></div>}
         {barra}

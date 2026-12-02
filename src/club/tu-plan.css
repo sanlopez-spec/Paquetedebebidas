@@ -1,60 +1,109 @@
-/* Tu plan (#plan): banda clara de siempre, una columna. Las tarjetas son las de siempre (la clara, y la oscura con dorado de la invitación a
-   Gran Reserva de Valor, .vi-gr); lo nuevo es la grilla de opciones, con las medidas del prompt. */
+/* Tu plan (#plan): banda clara de siempre. Un recuadro por cava (la tarjeta clara de siempre); lo nuevo (la píldora del plan, el editor, la
+   tabla con las marcas y la lista de "Comprar menos") va con las medidas del prompt. Las hojas son las de los formularios (.ses-sheet). */
 .club-root .tp-banda { flex: 1 0 auto; }
 .club-root .tp { max-width: 520px; }
 .club-root .tp-volver { display: block; }
 .club-root .tp-t { margin: 10px 0 14px; font-family: "Fraunces", serif; font-size: 24px; font-weight: 600; line-height: 1.2; color: var(--ink); }
 
-/* la tarjeta "HOY" */
-.tp-hoy { padding: 13px 14px; }
-.tp-rot { display: block; font-family: "Archivo", sans-serif; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #8C6A22; }
-.club-root .tp-hoy-t { margin: 4px 0 6px; font-family: "Fraunces", serif; font-size: 21px; font-weight: 600; line-height: 1.2; color: var(--ink); }
-.club-root .tp-det { margin: 2px 0 0; max-width: none; font-size: 12.5px; line-height: 1.4; color: #574B43; }
-.tp-pend { margin-top: 11px; padding-top: 10px; border-top: 1px solid var(--card-linea); }
-.club-root .tp-pend-t { margin: 3px 0 0; max-width: none; font-size: 15px; font-weight: 600; color: var(--ink); }
+/* un recuadro por cava */
+.club-root .tp-cava { padding: 12px 14px; }
+.tp-cava + .tp-cava { margin-top: 10px; }
+.club-root .tp-cava.tp-abierta { border-color: #6B1E2E; box-shadow: 0 0 0 1px #6B1E2E; }
+.tp-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.tp-cab-izq { min-width: 0; }
+.club-root .tp-nom { margin: 0; font-family: "Fraunces", serif; font-size: 16px; font-weight: 600; line-height: 1.25; color: #6B1E2E; }
+.tp-fmt { display: block; margin-top: 1px; font-size: 11.5px; color: #6E625A; }
+/* la píldora del plan */
+.tp-pil { flex: none; box-sizing: border-box; height: 22px; padding: 0 9px; display: inline-flex; align-items: center; gap: 5px; border-radius: 999px;
+  border: 1px solid transparent; font: 700 10.5px "Archivo", sans-serif; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+.tp-pil-gr { background: #241318; color: #E8C77A; }
+.tp-pil-gr .vi-gr-escudo { color: #E8C77A; }
+.tp-pil-res { background: rgba(107, 30, 46, .08); border-color: #6B1E2E; color: #6B1E2E; }
+.tp-pil-cat { border-color: var(--card-linea); color: #6E625A; }
 
-/* las opciones: 3 columnas (6 en compu), 8 px entre botones */
+.club-root .tp-monto { margin: 9px 0 0; max-width: none; font-size: 13px; line-height: 1.4; color: var(--ink); }
+.tp-gris { color: #6E625A; }
+.club-root .tp-incl { margin: 3px 0 0; max-width: none; font-size: 12.5px; line-height: 1.4; color: #574B43; }
+.club-root .tp-ok { margin: 10px 0 0; max-width: none; padding: 7px 10px; border-radius: 6px; background: rgba(44, 74, 59, .10); color: #2C4A3B; font-size: 12.5px; line-height: 1.4; }
+.tp-pie { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--card-linea); display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  font-size: 12.5px; line-height: 1.35; color: var(--ink); }
+.club-root .tp-link { padding: 0; border: 0; background: none; font: 600 12.5px "Archivo", sans-serif; white-space: nowrap; text-decoration: none; cursor: pointer; }
+.club-root .tp-bordo { color: #6B1E2E; }
+.club-root .tp-dorado { color: #85631E; }
+
+/* el editor */
+.tp-ed { margin-top: 10px; padding-top: 11px; border-top: 1px solid var(--card-linea); }
+.club-root .tp-preg { margin: 0 0 8px; max-width: none; font-size: 13px; font-weight: 700; line-height: 1.3; color: var(--ink); white-space: nowrap; }
+.tp-paso { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; height: 48px; }
+.club-root .tp-paso button { height: 48px; padding: 0; border: 1px solid var(--card-linea); border-radius: 8px; background: var(--crema); color: #6B1E2E;
+  font: 600 20px/1 "Archivo", sans-serif; cursor: pointer; }
+.club-root .tp-paso button:disabled { opacity: .4; cursor: default; }
+.tp-campo { box-sizing: border-box; height: 48px; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 8px;
+  border: 1.5px solid #6B1E2E; border-radius: 8px; background: #fff; cursor: text; }
+.tp-campo small { font-size: 11px; font-weight: 600; color: #6E625A; white-space: nowrap; }
+.club-root .tp-campo input { width: 4.4ch; min-width: 0; padding: 0; border: 0; background: transparent; outline: none; text-align: center;
+  font: 600 24px/1 "Fraunces", serif; color: var(--ink); }
+.tp-bajo { margin-top: 6px; display: flex; justify-content: space-between; gap: 8px; font-size: 12px; line-height: 1.35; color: #6E625A; }
+.tp-bajo span { white-space: nowrap; }
+.club-root .tp-linea { margin: 10px 0 0; max-width: none; display: flex; align-items: baseline; gap: 6px; font-size: 12.5px; line-height: 1.4; color: var(--ink); }
+.tp-linea .vi-gr-escudo { position: relative; top: 2px; }
+.club-root .tp-mal { margin: 10px 0 0; max-width: none; font-size: 12.5px; line-height: 1.4; color: #A8384F; }
+
+/* "Qué incluye cada plan" */
 .club-root .tp-etq { margin: 20px 0 8px; max-width: none; font-size: 13.5px; font-weight: 700; line-height: 1.3; color: var(--ink); }
-.tp-ops { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.club-root .tp-op { height: 50px; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0 4px;
-  border: 1px solid var(--card-linea); border-radius: 8px; background: var(--crema); color: var(--ink); font-family: "Archivo", sans-serif; cursor: pointer; }
-.tp-op b { font-size: 14.5px; font-weight: 700; line-height: 1.15; white-space: nowrap; }
-.tp-op small { font-size: 10.5px; font-weight: 600; line-height: 1.2; color: #6a4a4f; white-space: nowrap; }
-.club-root .tp-op.on { background: #6B1E2E; border-color: #6B1E2E; color: #FFF8EC; }
-.tp-op.on small { color: rgba(255,248,236,.82); }
-.club-root .tp-op.ahora { opacity: .5; cursor: default; }
-.tp-otro { margin-top: 10px; display: grid; grid-template-columns: auto 104px minmax(0, 1fr); align-items: center; gap: 10px; }
-.tp-otro span { font-size: 13px; font-weight: 600; color: var(--ink); white-space: nowrap; }
-.tp-otro .ses-input { width: 100%; box-sizing: border-box; }
-.tp-otro-mal { font-style: normal; font-size: 12px; line-height: 1.3; color: #A8384F; }
-
-/* el plan que le queda */
-.club-root .tp-plan { margin-top: 14px; }
-.tp-plan-in { padding-bottom: 16px; }
-.tp-reserva { padding: 13px 14px; }
-.club-root .tp-reserva p { margin: 4px 0 0; max-width: none; font-size: 13.5px; color: #574B43; }
+.tp-tabla { padding: 2px 12px 4px; }
+.tp-tabla table { width: 100%; border-collapse: collapse; }
+.tp-tabla th, .tp-tabla td { padding: 7px 6px; border-top: 1px solid var(--card-linea); font-size: 12.5px; line-height: 1.3; vertical-align: middle; }
+.tp-tabla thead th { border-top: 0; }
+.tp-tabla tbody th { padding-left: 0; text-align: left; font-weight: 600; color: #574B43; }
+.tp-tabla td { text-align: center; white-space: nowrap; color: var(--ink); }
+.tp-col { vertical-align: bottom; text-align: center; }
+.tp-col-n { display: block; font-family: "Fraunces", serif; font-size: 15px; font-weight: 600; line-height: 1.2; color: var(--ink); white-space: nowrap; }
+.tp-marca { display: block; margin-bottom: 2px; font-size: 9.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; }
+.tp-marca-hoy { color: #6B1E2E; }
+.tp-marca-cambio { color: #85631E; }
+.tp-tabla .tp-col-hoy { background: rgba(107, 30, 46, .07); }
+.tp-tabla .tp-col-cambio { background: rgba(169, 132, 60, .14); }
+.tp-si { color: #2C4A3B; font-weight: 700; }
+.club-root .tp-tabla-pie { margin: 6px 0 0; max-width: none; font-size: 11.5px; line-height: 1.35; color: #6E625A; }
 
 /* botones */
-.club-root .tp-btn { width: 100%; height: 46px; margin-top: 14px; padding: 0 14px; border: 0; border-radius: 999px; background: #6B1E2E; color: #FFF8EC;
+.club-root .tp-btn { width: 100%; height: 44px; margin-top: 12px; padding: 0 14px; border: 0; border-radius: 999px; background: #6B1E2E; color: #FFF8EC;
   font: 600 15px "Archivo", sans-serif; white-space: nowrap; cursor: pointer; }
 .club-root .tp-btn:hover:not(:disabled) { background: #561624; }
 .club-root .tp-btn:disabled { background: #D6C9AE; color: #6E625A; cursor: default; }
-.club-root .tp-btn-claro { width: 100%; height: 46px; padding: 0 14px; border: 1px solid var(--card-linea); border-radius: 999px; background: var(--card-clara); color: var(--ink);
-  font: 600 15px "Archivo", sans-serif; white-space: nowrap; cursor: pointer; }
-.tp-conf p { margin: 8px 0 0; max-width: none; font-size: 13.5px; line-height: 1.45; color: #574B43; }
-.tp-conf p b { color: var(--ink); }
-.tp-conf-bot { margin-top: 4px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: end; }
-.club-root .tp-conf-bot .tp-btn { margin-top: 10px; }
-.tp-listo { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
-.club-root .tp-listo p { margin: 0; max-width: none; font-size: 14px; font-weight: 600; color: #2C4A3B; }
-
+.club-root .tp-btn-claro { box-sizing: border-box; width: 100%; height: 44px; padding: 0 14px; display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--card-linea); border-radius: 999px; background: var(--card-clara); color: var(--ink);
+  font: 600 15px "Archivo", sans-serif; white-space: nowrap; text-decoration: none; cursor: pointer; }
+.club-root .tp-volver-club { margin-top: 12px; }
 .club-root .tp-nota { margin: 10px 0 0; max-width: none; text-align: center; font-size: 12px; line-height: 1.4; color: #6a4a4f; }
-.club-root .tp-escribinos { display: block; margin-top: 16px; font-size: 12.5px; font-weight: 600; color: #85631E; text-decoration: none; }
+
+/* las hojas: el PanelDetalle de siempre adentro de la hoja de los formularios */
+.tp-hoja .det-panel { margin: 0; padding: 4px 0 0; border: 0; background: transparent; }
+.tp-conf p { margin: 0 0 8px; max-width: none; font-size: 13.5px; line-height: 1.45; color: #574B43; }
+.tp-conf p b { color: var(--ink); }
+.tp-conf-bot { margin-top: 6px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.club-root .tp-conf-bot .tp-btn { margin-top: 0; }
+.club-root .tp-conf .tp-acepto { margin: 10px 0 0; text-align: center; font-size: 12px; color: #6a4a4f; }
+.tp-acepto a { color: #85631E; font-weight: 600; }
+.tp-menos-l { margin: 0 0 10px; padding: 0; list-style: none; }
+.tp-menos-l li { display: flex; gap: 8px; padding: 7px 0; border-top: 1px solid var(--card-linea); font-size: 13px; line-height: 1.4; color: var(--ink); }
+.tp-menos-l li:last-child { border-bottom: 1px solid var(--card-linea); }
+.tp-menos-l li > span:first-child { flex: none; font-weight: 700; color: #A8384F; }
+.club-root .tp-wa { margin-top: 4px; }
 
 /* las entradas a Tu plan que eran links y ahora son botones (Valor: "Quiero pasar a Gran Reserva") */
 .club-root .vi-gr-btn.tp-entrada { width: 100%; border: 0; cursor: pointer; }
 
+@media (max-width: 359px) {
+  .club-root .tp-preg { font-size: 12.5px; }
+  .tp-bajo { flex-direction: column; gap: 2px; }
+  .tp-col-n { font-size: 13.5px; }
+  .tp-tabla th, .tp-tabla td { font-size: 11.5px; }
+}
 @media (min-width: 900px) {
   .club-root .tp { margin: 0 auto; }
-  .tp-ops { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .club-root .tp.tp-con-tabla { max-width: 1000px; }
+  .tp-con-tabla .tp-cuerpo { display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 1fr); gap: 28px; align-items: start; }
+  .tp-con-tabla .tp-tabla-col .tp-etq { margin-top: 0; }
 }
