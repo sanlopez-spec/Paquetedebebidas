@@ -1272,6 +1272,9 @@
     height: auto; aspect-ratio: 16 / 9; align-self: start;
   }
   .junta .junta-cuerpo { padding: 14px 16px 14px 0; }
+  /* sin foto ("Lo último que abriste", individual): la lista ocupa toda la tarjeta, con el Vivino pegado a la derecha */
+  .junta.junta-sin-foto { display: block; }
+  .junta.junta-sin-foto .junta-cuerpo { padding: 14px 16px; }
 }
 
 /* ══ Sección "Añadas" ═══════════════════════════════════════════ */

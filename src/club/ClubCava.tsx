@@ -900,7 +900,7 @@ function TarjetaJuntada({ j, esGrupo, onVer }: {
   const conFoto = !!j.foto && !rota;
   return (
     <div className="junta-caja">
-    <Caja className={'tarjeta-clara junta' + (onVer ? ' junta-link' : '')}
+    <Caja className={'tarjeta-clara junta' + (onVer ? ' junta-link' : '') + (esGrupo ? '' : ' junta-sin-foto')}
       data-mes={j.mes} {...(onVer ? { type: 'button' as const, onClick: onVer } : {})}>
       {esGrupo && <div className={'junta-foto' + (conFoto ? ' con-foto' : '')}>
         {conFoto ? (
@@ -3045,6 +3045,9 @@ export default function ClubCava() {
   const datosSocio = !!ses.sesion && apiEstado === 'listo' && !!mt;
   const conCuota = !!mt && mt.informe.presupuestoMes != null;
   const soloCatalogo = datosSocio && !esGrupo && !conCuota;
+  // con sesión, lo que depende de los datos de la cava (Compras, sus avisos y Valor) no se dibuja hasta que llegan: nada aparece y después se va
+  // (si alguno falla, sigue como antes)
+  const esperandoDatos = !!ses.sesion && (apiEstado === 'cargando' || montos.estado === 'cargando');
   const esDuenoInd = !!jt.datos?.individual && !!jt.datos.esDueno;
   const mesHoyM = mt?.informe.mesEnCurso ?? '';
   const saldoDesde = mt?.compras?.saldoDesde ?? '';
@@ -3177,8 +3180,8 @@ export default function ClubCava() {
 
   // ── bloque "Compras" del Inicio ──
   // la caja de "Estamos eligiendo…" / la barra del mes: nunca en solo catálogo (sin cuota no hay compras del club) ni mientras
-  // está el aviso "Tu primera compra" (dice lo mismo); en una cava vacía, sólo con cuota (como antes)
-  const cajaCompras = !soloCatalogo && !avisoPrimera && (!vacia || montos.estado === 'listo' && montos.datos.informe.presupuestoMes != null);
+  // está el aviso "Tu primera compra" (dice lo mismo); en una cava vacía, sólo con cuota (como antes). Nunca antes de tener los datos.
+  const cajaCompras = !esperandoDatos && !soloCatalogo && !avisoPrimera && (!vacia || montos.estado === 'listo' && montos.datos.informe.presupuestoMes != null);
   const bloqueCompras = (
     <div className="bloque" data-bloque="compras">
       {/* sin título de bloque: la tarjeta de color es el título */}
@@ -3388,7 +3391,7 @@ export default function ClubCava() {
                 )}
               </div>
 
-              {avisoInicio && <div className="av-inicio">{avisoInicio}</div>}
+              {avisoInicio && !esperandoDatos && <div className="av-inicio">{avisoInicio}</div>}
               {!vacia && <CarruselNumeros graficos={graficos} titulo={esGrupo ? 'El club en números' : 'Tu cava en números'} />}
             </div>
           </section>
@@ -3397,8 +3400,9 @@ export default function ClubCava() {
           {[
             !vacia && { k: '2', nodo: bloqueMiCava },
             !vacia && (cons.total > 0 || !!juntada) && { k: '3', nodo: bloqueConsumos },
-            (comprasTotal > 0 && !vacia || cajaCompras) && { k: '4', nodo: bloqueCompras },
-            !vacia && !!bloqueValor && { k: '5', nodo: bloqueValor },
+            // una cava sin compra mensual no tiene la sección Compras (ni la tarjeta azul ni "Estamos eligiendo…")
+            !esperandoDatos && !soloCatalogo && (comprasTotal > 0 && !vacia || cajaCompras) && { k: '4', nodo: bloqueCompras },
+            !esperandoDatos && !vacia && !!bloqueValor && { k: '5', nodo: bloqueValor },
             // la línea del dólar, una sola vez, debajo del último bloque: sólo si la pantalla muestra algún monto (la cuota de la ficha,
             // la caja de Compras o la tarjeta de Valor)
             montos.estado === 'listo' && ((!!cuotaFicha && apiEstado !== 'cargando') || cajaCompras || (!vacia && !!bloqueValor && !sinCompras)) && { k: 'dolar', nodo: <LineaDolar /> },
