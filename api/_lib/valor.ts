@@ -27,7 +27,7 @@ export interface InformeValor {
   descuento: DescuentoClub;                // cuánto menos que el precio sugerido pagó el club (informe de Valor)
   crecieron: EtiquetaCrecida[];            // las 5 etiquetas en guarda que más sumó la guarda (la pantalla pide 3 o más con guarda > 0)
   crecieronN: number;                      // cuántas etiquetas en guarda tienen guarda > 0
-  plan?: 'Reserva' | 'Gran Reserva'; topePlan?: number;   // los pone api/montos.ts desde la cuota de la cava
+  plan?: 'Reserva' | 'Gran Reserva'; topePlan?: number;   // los pone api/montos.ts con planDeCava (sin plan = no vienen)
   mesEnCurso: string;                      // AAAA-MM del mes calendario actual
   asignadoMes: number;                     // lo pagado por las botellas de ese mes
   comprasPorMes: Record<string, number>;   // AAAA-MM → USD pagado ese mes

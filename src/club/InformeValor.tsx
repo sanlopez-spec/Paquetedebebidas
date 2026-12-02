@@ -7,7 +7,7 @@ import { enMillones, useDinero, useMontos } from './montos';
 import type { InformeValor } from './montos';
 import { MessageCircle, PiggyBank } from 'lucide-react';
 import { irATuPlan, useSesion } from './Sesion';
-import { urlRelevamiento } from './Colecciones';
+import { WA, urlRelevamiento } from './Colecciones';
 import { urlEmpezar } from './Compras';
 import { MontoGrande, ValorHoy, cuentaDeValor } from './TarjetaValor';
 import AvisoSeccion, { guardarHito, leerHito } from './AvisoSeccion';
@@ -23,8 +23,9 @@ const TOPES = { Reserva: 30, 'Gran Reserva': 40 } as const;
 // ahorro (el verde de "Al día"). El ahorro sale de la cuenta de "Lo que vale hoy": es el mismo número en toda la pantalla.
 function Descuento({ inf, grupal }: { inf: InformeValor; grupal: boolean }) {
   const d = useDinero(true);
-  const plan = inf.plan ?? 'Reserva';
-  const tope = inf.topePlan ?? TOPES[plan];
+  // el plan de esta cava (api/_lib/plan.ts); sin plan (solo catálogo) no hay tope
+  const plan = inf.plan ?? null;
+  const tope = plan ? inf.topePlan ?? TOPES[plan] : null;
   const x = inf.descuento.pct;
   return (
     <div className="bloque" data-vi="descuento">
@@ -35,7 +36,7 @@ function Descuento({ inf, grupal }: { inf: InformeValor; grupal: boolean }) {
             <span className="tv-num" data-vi="pct">{x} %</span>
             <div className="vi-der">
               <span className="vi-menos">menos que el precio sugerido</span>
-              <small className="vi-plan" data-vi="plan">Tu plan: hasta {tope} %{x > tope && <span data-vi="encima"> · ✓ por encima</span>}</small>
+              {tope != null && <small className="vi-plan" data-vi="plan">Tu plan: hasta {tope} %{x > tope && <span data-vi="encima"> · ✓ por encima</span>}</small>}
             </div>
           </div>
         </div>
@@ -48,18 +49,20 @@ function Descuento({ inf, grupal }: { inf: InformeValor; grupal: boolean }) {
           </div>
         </div>
       </div>
-      {plan === 'Reserva' && inf.presupuestoMes != null && <InvitacionGranReserva />}
+      {plan === 'Reserva' && <InvitacionGranReserva grupal={grupal} />}
     </div>
   );
 }
 
-// 2.1b · la invitación a Gran Reserva: sólo en plan Reserva (la regla de api/_lib/plan.ts) y en cavas con cuota; nunca para visitantes
+// 2.1b · la invitación a Gran Reserva: sólo en cavas Reserva (el plan de la cava, api/_lib/plan.ts); nunca para visitantes.
+// El botón: en una individual abre Tu plan (#plan); en una grupal, el WhatsApp de siempre (la cuota del grupo la acuerdan entre todos).
 // (esta pantalla sólo existe con sesión). Repite la forma del descuento de arriba: el 40 % debajo del % y, en desktop, el botón debajo de
 // la franja del ahorro. La × la oculta 90 días en este navegador, por persona; si el navegador no deja guardar, la tarjeta se muestra.
 const OCULTA_DIAS = 90;
+const MENSAJE_GR = 'Hola Santiago, quiero pasar mi cava a Gran Reserva.';
 const claveOculta = (quien: string) => `edb-club-gr-oculta:${quien}`;
 function ocultaHasta(quien: string): number { try { return Number(localStorage.getItem(claveOculta(quien))) || 0; } catch { return 0; } }
-function InvitacionGranReserva() {
+function InvitacionGranReserva({ grupal }: { grupal: boolean }) {
   const ses = useSesion();
   const quien = (ses.usuario?.email ?? '').toLowerCase() || 'anon';
   const [oculta, setOculta] = useState(() => ocultaHasta(quien) > Date.now());
@@ -81,9 +84,13 @@ function InvitacionGranReserva() {
         </div>
       </div>
       <div className="vi-gr-acc">
-        <button type="button" className="vi-gr-btn tp-entrada" data-vi="gr-wa" onClick={irATuPlan}>
-          <MessageCircle size={17} strokeWidth={2} aria-hidden="true" />Quiero pasar a Gran Reserva
-        </button>
+        {grupal
+          ? <a className="vi-gr-btn" data-vi="gr-wa" href={`https://wa.me/${WA}?text=${encodeURIComponent(MENSAJE_GR)}`} target="_blank" rel="noopener noreferrer">
+              <MessageCircle size={17} strokeWidth={2} aria-hidden="true" />Quiero pasar a Gran Reserva
+            </a>
+          : <button type="button" className="vi-gr-btn tp-entrada" data-vi="gr-wa" onClick={irATuPlan}>
+              <MessageCircle size={17} strokeWidth={2} aria-hidden="true" />Quiero pasar a Gran Reserva
+            </button>}
         <p className="vi-gr-letra">Desde USD 100 por mes en compras.</p>
       </div>
       <button type="button" className="vi-gr-x" data-vi="gr-x" aria-label="Ocultar por ahora" onClick={ocultar}>×</button>
@@ -96,8 +103,8 @@ function InvitacionGranReserva() {
 // punteada del % del plan cruza todos los renglones, con "tu plan N %" arriba.
 const ESCALA_MIN = 60;
 function PorAnio({ inf }: { inf: InformeValor }) {
-  const plan = inf.plan ?? 'Reserva';
-  const tope = inf.topePlan ?? TOPES[plan];
+  const plan = inf.plan ?? null;   // sin plan: sin la línea del tope
+  const tope = plan ? inf.topePlan ?? TOPES[plan] : 0;
   const anios = [...inf.descuento.porAnio].sort((a, b) => a.anio - b.anio);
   const mayor = Math.max(tope, ...anios.map(a => a.pct));
   const escala = mayor > ESCALA_MIN ? Math.ceil(mayor / 10) * 10 : ESCALA_MIN;
@@ -108,9 +115,9 @@ function PorAnio({ inf }: { inf: InformeValor }) {
       <div className="bloque-head"><h2 className="bloque-t">Descuento año por año</h2></div>
       <div className="tarjeta-clara valor-graf" data-vi="anios-caja">
         <div className="vi-h" role="img" aria-label="Descuento de cada año contra el % de tu plan">
-          <div className="vi-h-cab"><div className="vi-h-pista"><span className="vi-tope-t" data-vi="tope-t" style={{ left: `${xTope}%` }}>tu plan {tope} %</span></div></div>
+          <div className="vi-h-cab"><div className="vi-h-pista">{plan && <span className="vi-tope-t" data-vi="tope-t" style={{ left: `${xTope}%` }}>tu plan {tope} %</span>}</div></div>
           <div className="vi-h-filas">
-            <div className="vi-h-capa" aria-hidden="true"><i className="vi-tope" data-vi="tope" style={{ left: `${xTope}%` }} /></div>
+            {plan && <div className="vi-h-capa" aria-hidden="true"><i className="vi-tope" data-vi="tope" style={{ left: `${xTope}%` }} /></div>}
             {anios.map(a => (
               <div key={a.anio} className="vi-h-fila" data-vi="anio" data-anio={a.anio}>
                 <span className="vi-h-anio">{a.anio}</span>
@@ -150,8 +157,8 @@ function Crecieron({ inf }: { inf: InformeValor }) {
 // Con cuota, lo que va a pasar con la primera compra y el plan; sin cuota, la invitación a que el club compre. Con 20 botellas de afuera
 // o más, al pie, el relevamiento.
 function SinCompras({ inf, conCuota, mes, afuera }: { inf: InformeValor; conCuota: boolean; mes: string; afuera: number }) {
-  const plan = inf.plan ?? 'Reserva';
-  const tope = inf.topePlan ?? TOPES[plan];
+  const plan = inf.plan ?? null;
+  const tope = plan ? inf.topePlan ?? TOPES[plan] : 0;
   return (
     <div className="tv col-rel vi-sin" data-vi="sin-compras">
       <h3 className="tv-t vi-balance">{conCuota ? 'Tu cava empieza a sumar con tu primera compra.' : 'Tu cava suma valor con las compras del club.'}</h3>
@@ -159,7 +166,7 @@ function SinCompras({ inf, conCuota, mes, afuera }: { inf: InformeValor; conCuot
         ? `Cuando entren tus vinos de ${mes}, acá vas a ver lo que costaron, lo que ahorraste y lo que suma la guarda.`
         : 'Las botellas que cargás vos no tienen precio. Lo que compra el club, sí: acá vas a ver lo que costó, lo que ahorraste y lo que suma la guarda.'}</p>
       {conCuota
-        ? <p className="tv-afuera vi-sin-plan" data-vi="plan">Tu plan {plan}: hasta {tope} % de descuento sobre el precio de bodega.</p>
+        ? (plan && <p className="tv-afuera vi-sin-plan" data-vi="plan">Tu plan {plan}: hasta {tope} % de descuento sobre el precio de bodega.</p>)
         : <a className="col-rel-btn" data-cm="empezar" href={urlEmpezar()} target="_blank" rel="noopener noreferrer">Quiero empezar</a>}
       {afuera >= 20 && (
         <p className="tv-afuera vi-sin-afuera" data-vi="afuera">

@@ -6,7 +6,7 @@ import { hoyAR } from './hoy.js';
 import { BASE_ID, FLD, TBL, listar } from './sesion.js';
 import { calcularCompras, calcularCuotas, dolarDe, pesosDelMes, type FilaBotella, type FilaGuarda, type InformeCuotas, type MiembroCuota, type PagoCuota, type PlanPesos } from './valor.js';
 import { dolaresPorMes, getDolarDelMes, type DolarMes } from './dolar.js';
-import { planDeCava, sumaDePersona, type CuotaCava } from './plan.js';
+import { planDeCava, type CuotaCava } from './plan.js';
 import { cambioPendiente, cuotaONull, cuotaParaPlan, cuotaUSDDelMes, leerCambios, type CambioCuota } from './cuota.js';
 
 export const T_GUARDA = 'tblMLbnBu01srMvaX';
@@ -114,8 +114,8 @@ export async function cargarBase(): Promise<Base> {
   for (const m of memR) for (const u of m.fields[FLD.mUsuario] ?? []) for (const g of m.fields[FLD.mGrupo] ?? []) anotar(u, grupoDeCava.get(g) ?? '');
   for (const c of cavasR) if (!(c.fields[FLD.cGrupo] ?? []).length) for (const u of c.fields[FLD.cUsuario] ?? []) anotar(u, numeroDe(c));
 
-  // el plan, con la misma regla que /api/montos (api/_lib/plan.ts): una cava individual muestra el plan de su dueño (la cava sola o lo
-  // que el dueño suma entre todas sus cavas); una grupal, el de la cava (el total del grupo)
+  // el plan de cada cava, con la misma regla que /api/montos (planDeCava en api/_lib/plan.ts): cada cava tiene su plan; una individual suma
+  // su cuota, las otras individuales del dueño y su parte de cada grupal; una sin cuota no tiene plan
   // (la cuota de cada cava para el plan: la del último cambio de cuota, aunque rija desde el mes que viene; api/_lib/cuota.ts)
   const cuotaDe = (raw: unknown) => (raw === undefined || raw === null || raw === '' || !(Number(raw) > 0) ? null : Number(raw));
   const filaCuota = (c: any) => ({ id: c.id as string, cuotaUsd: cuotaDe(c.fields[FLD.cCuota]) });
@@ -125,7 +125,7 @@ export async function cargarBase(): Promise<Base> {
     return { id: c.id, cuotaUsd: cuotaONull(cuotaParaPlan(filaCuota(c), mesHoy, cambios)), grupo, duenos: ((c.fields[FLD.cUsuario] ?? []) as string[]).slice(0, 1), miembros: grupo ? Math.max(1, miembrosGrupo(grupo)) : 1 };
   });
   const gruposDe = (persona: string) => new Set(memR.filter(m => (m.fields[FLD.mUsuario] ?? []).includes(persona)).flatMap(m => (m.fields[FLD.mGrupo] ?? []) as string[]));
-  const planPanel = (cc: CuotaCava) => planDeCava(cc, !cc.grupo && cc.duenos[0] ? sumaDePersona(cc.duenos[0], gruposDe(cc.duenos[0]), cuotasCavas) : null);
+  const planPanel = (cc: CuotaCava) => planDeCava(cc, cuotasCavas, gruposDe).plan;
 
   const cavas: CavaPanel[] = cavasR.map((c, iCava) => {
     const f = c.fields, numero = numeroDe(c);
@@ -187,7 +187,7 @@ export async function cargarBase(): Promise<Base> {
       : (usuarios.get(((f[FLD.cUsuario] ?? []) as string[])[0])?.nombre || numero);
     const deudores = socios.filter(s => !s.alDia);
     return {
-      id: c.id, numero, nombre, tipo, plan: cuotaUsd == null ? null : planPanel(cuotasCavas[iCava]),
+      id: c.id, numero, nombre, tipo, plan: planPanel(cuotasCavas[iCava]),
       fundacion: String(f[P.cFundacion] ?? '').slice(0, 10) || (grupoId ? grupos.get(grupoId)?.fundacion ?? '' : '') || (cuotasDesde ? cuotasDesde + '-01' : ''),
       cuotaUsd, cuotaSocioUsd, saldoInicial: Number(f[FLD.cSaldoInicial]) || 0, saldoDesde, cuotasDesde, notas: String(f[P.cNotas] ?? ''),
       grupoId, socios, enGuarda: Math.round(filas.reduce((t, b) => t + b.enGuarda, 0)),
@@ -197,7 +197,7 @@ export async function cargarBase(): Promise<Base> {
       cambioPendiente: (() => { const x = cambioPendiente(c.id, mesHoy, cambios); return x ? { id: x.id, usd: x.usd, desde: x.desde } : null; })(),
     };
   }).sort((a, b) => a.numero.localeCompare(b.numero));
-  // los pedidos de "Tu plan": quién, de cuánto a cuánto y si con eso pasa a Gran Reserva (el plan de la persona con y sin ese cambio)
+  // los pedidos de "Tu plan": quién, de cuánto a cuánto y si con eso la cava pasa a Gran Reserva (el plan de esa cava con y sin ese cambio)
   const numeroPorId = new Map(cavasR.map(c => [c.id, numeroDe(c)]));
   const cambiosPanel: CambioPanel[] = cambios.map(x => {
     const persona = x.pedidoPor, sinEste = cambios.filter(y => y.id !== x.id);
@@ -207,7 +207,7 @@ export async function cargarBase(): Promise<Base> {
     });
     const planCon = (cs: CambioCuota[]) => {
       const lista = conCuotas(cs), cc = lista.find(z => z.id === x.cava);
-      return cc && persona ? planDeCava(cc, sumaDePersona(persona, gruposDe(persona), lista)) : null;
+      return cc ? planDeCava(cc, lista, gruposDe).plan : null;
     };
     const conEste = cambios.filter(y => y.id === x.id || y.estado !== 'Cancelado');
     return { id: x.id, cava: x.cava, numero: numeroPorId.get(x.cava) ?? '', persona: usuarios.get(persona)?.nombre ?? '', anterior: x.anterior, usd: x.usd, desde: x.desde,

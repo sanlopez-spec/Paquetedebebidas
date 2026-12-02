@@ -59,7 +59,7 @@ async function datos(u: Usuario, cavaPedida: string): Promise<Datos> {
     const s = suma(cs);
     if (!(s > 0)) return null;
     const ref = (personalFila && cs.find(c => c.id === personalFila.id)) ?? { id: '', cuotaUsd: null, grupo: null, duenos: [], miembros: 1 };
-    return planDeCava(ref, s);
+    return planDeCava(ref, cs, () => grupos).plan;
   };
   const pend = personalFila ? cambioPendiente(personalFila.id, mes, cambios) : null;
   const lectura: LecturaPlan = {

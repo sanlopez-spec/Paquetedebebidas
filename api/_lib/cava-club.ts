@@ -8,7 +8,7 @@ import { escribir } from './panel.js';
 import { B, Mal, tipoDeCambio } from './compras-admin.js';
 import { calcularCompras, ORIGEN_CLUB, type FilaBotella, type FilaGuarda, type MesCompras } from './valor.js';
 import { dolaresPorMes, getDolarDelMes } from './dolar.js';
-import { leerCuotas, planDeCava, sumaDePersona, type Plan } from './plan.js';
+import { leerCuotas, planDeCava, type Plan } from './plan.js';
 import { ahoraAR } from './hoy.js';
 import { cuotaONull, cuotaUSDDelMes, leerCambios } from './cuota.js';
 
@@ -97,15 +97,14 @@ async function contexto(u: Usuario, cavaId: string): Promise<Contexto | null> {
     (async () => { const d = await dolaresPorMes().catch(() => ({} as Record<string, number>)); const h = await getDolarDelMes().catch(() => null); if (h) d[h.mes] = h.valor; return d; })(),
   ]);
 
-  // el plan: la misma regla de toda la app (api/_lib/plan.ts, con la cuota para el plan: sube al confirmar un cambio). Sin plan = la persona
-  // no pone nada por mes en ninguna cava. La cuota de la cuenta es la de cada mes (api/_lib/cuota.ts).
+  // el plan: el de esta cava, con la regla de toda la app (api/_lib/plan.ts, con la cuota para el plan: sube al confirmar un cambio). Sin plan =
+  // cava sin cuota (solo catálogo): paga el sugerido. La cuota de la cuenta es la de cada mes (api/_lib/cuota.ts).
   const cuotaRaw = Number(cf[FLD.cCuota]);
   const filaCuota = { id: cavaId, cuotaUsd: Number.isFinite(cuotaRaw) && cuotaRaw > 0 ? cuotaRaw : null };
   const cuotaDe = (mes: string) => cuotaUSDDelMes(filaCuota, mes, cambios);
   const cuota = cuotaONull(cuotaDe(ven.mes));
-  const suma = sumaDePersona(u.id, cuotas.gruposDe(u.id), cuotas.cavas);
   const estaCava = cuotas.cavas.find(c => c.id === cavaId) ?? { id: cavaId, grupo: null, duenos: [u.id], miembros: 1, cuotaUsd: cuota };
-  const plan: Plan | null = suma > 0 ? planDeCava(estaCava, suma) : null;
+  const plan: Plan | null = planDeCava(estaCava, cuotas.cavas, cuotas.gruposDe).plan;
 
   // la cuenta del mes (la misma función de la tarjeta del mes): lo que le queda = Para comprar − Comprado
   const delaCava = botR.filter(b => ((b.fields[B.cava] ?? []) as string[]).includes(cavaId));

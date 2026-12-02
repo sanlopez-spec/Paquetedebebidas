@@ -23,8 +23,8 @@ const FJ = { cava: 'fld8m6VnxAUF39uls', nombre: 'fldg8zGBLWIivkItj', consumos: '
 import { calcularCompras, calcularCuotas, calcularValor, type FilaBotella, type FilaConsumo, type FilaGuarda, type InformeCuotas, type MiembroCuota, type PagoCuota, type PlanPesos } from './_lib/valor.js';
 import { dolaresPorMes, getDolarDelMes } from './_lib/dolar.js';
 
-// El plan sale de api/_lib/plan.ts (la misma regla que el Panel Admin): la cava sola o lo que la persona pone sumando todas sus cavas
-import { TOPE_PLAN, leerCuotas, planDeCava, sumaDePersona } from './_lib/plan.js';
+// El plan sale de api/_lib/plan.ts (planDeCava, la misma regla que el Panel Admin): cada cava tiene su plan
+import { TOPE_PLAN, leerCuotas, planDeCava } from './_lib/plan.js';
 const r2 = (n: number) => Math.round(n * 100) / 100;
 type Montos = { pagaste: number; valorHoy: number; ahorroClub: number; sumaGuarda: number };
 const vacio = (): Montos => ({ pagaste: 0, valorHoy: 0, ahorroClub: 0, sumaGuarda: 0 });
@@ -33,7 +33,7 @@ const redondear = (m: Montos): Montos => ({ pagaste: r2(m.pagaste), valorHoy: r2
 export default async function handler(req: any, res: any) {
   // la cava del club (lectura y asignar / comprar): vive acá para no sumar funciones (api/_lib/cava-club.ts)
   if (req.query?.accion === 'cava-club') return handlerCavaClub(req, res);
-  // Tu plan (lectura y subir la cuota de la cava personal): api/_lib/tu-plan.ts
+  // Tu plan (lectura de las cavas de la persona y subir la cuota de una individual suya): api/_lib/tu-plan.ts
   if (req.query?.accion === 'plan') return handlerTuPlan(req, res);
   res.setHeader('Cache-Control', 'private, no-store');
   if (req.method !== 'GET') return res.status(405).json({ error: 'Método no permitido' });
@@ -103,13 +103,11 @@ export default async function handler(req: any, res: any) {
     const dolarHoy = await getDolarDelMes().catch(() => null);
     if (dolarHoy) dolares[dolarHoy.mes] = dolarHoy.valor;
     const plan: PlanPesos = { filas: filasGuarda, dolares, cuotaUsdSocio: Number.isFinite(cuota) ? cuota! / nSocios : 0, usdSocio: m => cuotaDe(m) / nSocios };
-    // el plan que ve la persona en esta cava: Gran Reserva si la cava llega sola a USD 100 o si la persona suma USD 100 entre todas sus
-    // cavas. La persona es quien mira si es de la cava; un Admin que mira la cava individual de otro ve el plan del dueño.
+    // el plan de esta cava (api/_lib/plan.ts: cada cava tiene su plan; null = sin plan). Lo ven igual los socios y el Admin.
     // (la cuota de cada cava para el plan es la del último cambio, aunque rija desde el mes que viene: el plan sube al confirmar)
     const { cavas: cuotasCavas, gruposDe } = await leerCuotas(cambios);
     const estaCava = cuotasCavas.find(c => c.id === cavaId) ?? { id: cavaId, grupo: null, duenos: [], miembros: nSocios, cuotaUsd: cuota };
-    const persona = cava.propia ? u.id : (!estaCava.grupo ? estaCava.duenos[0] ?? null : null);
-    const planCava = planDeCava(estaCava, persona ? sumaDePersona(persona, gruposDe(persona), cuotasCavas) : null);
+    const planCava = planDeCava(estaCava, cuotasCavas, gruposDe).plan;
     // la tarjeta del mes: la cuenta corriente en pesos (presupuesto = la cuota por socio en pesos de ese mes × socios; ver calcularCompras)
     const compras = calcularCompras(filas, hoy, { cuota: Number.isFinite(cuota) ? cuota : null, saldoInicial: Number(cf[FLD.cSaldoInicial]) || 0, saldoDesde: String(cf[FLD.cSaldoDesde] ?? '').slice(0, 7), dolares, plan, socios: nSocios, conArranque: true });
     // cuotas de cada socio (en grupales los ven todos los miembros; en individuales, sólo la persona)
@@ -177,7 +175,7 @@ export default async function handler(req: any, res: any) {
     const dolar = await getDolarDelMes().catch(e => { console.error('[api/montos] dolar', String(e).slice(0, 200)); return null; });
     return res.status(200).json({
       dolar, compraDe, posiciones, fueraDelClub, consumos,
-      compras: { ...compras, cuotas, saldoDesde: String(cf[FLD.cSaldoDesde] ?? '').slice(0, 7) }, informe: { ...informe, plan: planCava, topePlan: TOPE_PLAN[planCava], presupuestoMes: Number.isFinite(cuota) ? cuota : null, tuParte: { valorCava: Math.round(informe.valorCava / miembros), compras: Math.round(informe.compras / miembros) } }, moneda: 'USD', cava: { id: cava.id, nombre: cava.nombre, tipo: cava.tipo, miembros }, esAdmin: u.admin,
+      compras: { ...compras, cuotas, saldoDesde: String(cf[FLD.cSaldoDesde] ?? '').slice(0, 7) }, informe: { ...informe, plan: planCava ?? undefined, topePlan: planCava ? TOPE_PLAN[planCava] : undefined, presupuestoMes: Number.isFinite(cuota) ? cuota : null, tuParte: { valorCava: Math.round(informe.valorCava / miembros), compras: Math.round(informe.compras / miembros) } }, moneda: 'USD', cava: { id: cava.id, nombre: cava.nombre, tipo: cava.tipo, miembros }, esAdmin: u.admin,
       total: redondear(total), tuParte: redondear(parte(total)),
       porEtiqueta: Object.fromEntries(Object.entries(porEtiqueta).map(([k, m]) => [k, redondear(m)])),
     });
