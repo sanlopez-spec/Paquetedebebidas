@@ -80,6 +80,7 @@
 
 /* las hojas: el PanelDetalle de siempre adentro de la hoja de los formularios */
 .tp-hoja .det-panel { margin: 0; padding: 4px 0 0; border: 0; background: transparent; }
+.club-root .tp-hoja .det-t { font-size: 19px; }   /* el título de las hojas de los formularios (.ses-t) */
 .tp-conf p { margin: 0 0 8px; max-width: none; font-size: 13.5px; line-height: 1.45; color: #574B43; }
 .tp-conf p b { color: var(--ink); }
 .tp-conf-bot { margin-top: 6px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
