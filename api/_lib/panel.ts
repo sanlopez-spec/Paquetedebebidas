@@ -59,6 +59,9 @@ export interface CavaPanel {
   mesesArs: MesArs[];
   guarda: { id: string; mes: string; cuotaArs: number | null; guardaArs: number }[];
   cambioPendiente: { id: string; usd: number; desde: string } | null;   // el cambio de cuota que rige desde un mes que todavía no llegó
+  // para la vista previa del plan en Configuración (planDeCava del lado de la app): esta cava, las otras de la persona y sus grupos
+  planCtx: { cavas: CuotaCava[]; grupos: string[] };
+  cuotaFila: number | null;   // Cuota mensual USD de la fila (la base de cuotaUSDDelMes)
 }
 // un pedido de "Tu plan" para el aviso del panel
 export interface CambioPanel { id: string; cava: string; numero: string; persona: string; anterior: number; usd: number; desde: string; pedidoEl: string; estado: string; pasaAGranReserva: boolean }
@@ -197,6 +200,11 @@ export async function cargarBase(): Promise<Base> {
       mesActual: ult ? { asignado: ult.asignado, disponible: ult.disponible, queda: ult.queda, saldoAnterior: ult.saldoAnterior, botellas: ult.botellas, arrastre: ult.arrastre, mes: ult.mes, cuota: ult.cuota, dolar: ult.dolar } : null,
       cuotas, mesesArs, guarda,
       cambioPendiente: (() => { const x = cambioPendiente(c.id, mesHoy, cambios); return x ? { id: x.id, usd: x.usd, desde: x.desde } : null; })(),
+      cuotaFila: filaCuota(c).cuotaUsd,
+      planCtx: (() => {
+        const cc = cuotasCavas[iCava], dueno = cc.grupo ? null : cc.duenos[0] ?? null, grupos = dueno ? gruposDe(dueno) : new Set<string>();
+        return { cavas: dueno ? cuotasCavas.filter(x => x.id === cc.id || (x.grupo ? grupos.has(x.grupo) : x.duenos.includes(dueno))) : [cc], grupos: [...grupos] };
+      })(),
     };
   }).sort((a, b) => a.numero.localeCompare(b.numero));
   // los pedidos de "Tu plan": quién, de cuánto a cuánto y si con eso la cava pasa a Gran Reserva (el plan de esa cava con y sin ese cambio)

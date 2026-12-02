@@ -5,13 +5,14 @@
 // Con ?action= (GET: list, detail, usuarios, comprasMes, vinos, cambiosCuota · POST: cambioCuotaVisto, cambioCuotaCancelar, updateCava, updateUsuario, addSocio, upsertGuarda, createPago, createCava, updateLinea, addLinea, deleteLinea):
 // cada acción valida la sesión y la casilla Admin; si no es Admin responde 403 y no lee ni escribe nada.
 // El token de escritura de Airtable sólo vive acá (servidor). api/cava.ts (público) no se toca.
-import { FLD, TBL, cavasDe, leerJson, sesionDe } from './_lib/sesion.js';
+import { FLD, TBL, cavasDe, leerJson, sesionDe, type Usuario } from './_lib/sesion.js';
 import { mandarEscasos } from './_lib/escasos.js';
 import { estadoDominio, estadoMail } from './_lib/resendEstado.js';
 import { catalogo, updateVino } from './_lib/catalogo-admin.js';
 import { Mal, addLinea, comprasMes, deleteLinea, updateLinea, vinos } from './_lib/compras-admin.js';
 import { P, T_GUARDA, cargarBase, escribir, primerNombre, rotuloNumero, r2, type Base, type CavaPanel } from './_lib/panel.js';
-import { CC, T_CAMBIOS, leerCambios } from './_lib/cuota.js';
+import { CC, T_CAMBIOS, cambioPendiente, cuotaUSDDelMes, leerCambios } from './_lib/cuota.js';
+import { hoyAR } from './_lib/hoy.js';
 
 const REC = /^rec[A-Za-z0-9]{14}$/, MES = /^\d{4}-\d{2}$/, DIA = /^\d{4}-\d{2}-\d{2}$/;
 const MEDIOS = ['Transferencia', 'Mercado Pago', 'Efectivo', 'Otro'];
@@ -71,17 +72,38 @@ function ficha(b: Base, id: string) {
 async function detalle(id: string) { return ficha(await cargarBase(), id); }
 
 // ── escrituras ──
-async function updateCava(d: any) {
+// La cuota de una cava existente no se pisa: con "cuotaDesde", se crea un Cambio de cuota (Estado "Visto": no va al aviso "CAMBIOS DE PLAN")
+// desde ese mes (el mes en curso o uno posterior) y Cuota mensual USD queda como está, así los meses pasados no cambian. Si la cava ya tenía
+// un cambio pendiente, el nuevo lo reemplaza: el anterior queda "Cancelado". Sin "cuotaDesde" (alta de una cava nueva), Cuota mensual USD.
+async function cambiarCuota(id: string, d: any, admin: Usuario) {
+  const mesHoy = hoyAR().slice(0, 7), desde = mes(d.cuotaDesde, 'Desde');
+  if (desde < mesHoy) throw new Mal('La cuota nueva rige desde este mes o uno posterior.');
+  const usd = d.cuotaUsd === null || d.cuotaUsd === '' ? 0 : monto(d.cuotaUsd, 'Cuota mensual');
+  const b = await cargarBase();
+  const c = b.cavas.find(x => x.id === id);
+  if (!c) throw new Mal('No encontramos esa cava.', 404);
+  const cambios = await leerCambios();
+  const fila = { id, cuotaUsd: c.cuotaFila };
+  const pend = cambioPendiente(id, mesHoy, cambios);
+  if (pend) await escribir(T_CAMBIOS, 'PATCH', [{ id: pend.id, fields: { [CC.estado]: 'Cancelado' } }]);
+  const sinPend = pend ? cambios.map(x => (x.id === pend.id ? { ...x, estado: 'Cancelado' as const } : x)) : cambios;
+  await escribir(T_CAMBIOS, 'POST', [{ fields: {
+    [CC.cambio]: `${c.numero} · USD ${usd} desde ${desde}`, [CC.cava]: [id], [CC.usd]: usd, [CC.desde]: desde,
+    [CC.anterior]: cuotaUSDDelMes(fila, desde, sinPend), [CC.pedidoPor]: [admin.id], [CC.pedidoEl]: new Date().toISOString(), [CC.estado]: 'Visto',
+  } }]);
+}
+async function updateCava(d: any, admin: Usuario) {
   const id = rec(d.cava, 'la cava');
   const f: Record<string, unknown> = {};
-  if ('cuotaUsd' in d) f[FLD.cCuota] = d.cuotaUsd === null || d.cuotaUsd === '' ? null : monto(d.cuotaUsd, 'Cuota mensual');
+  if ('cuotaUsd' in d && 'cuotaDesde' in d) await cambiarCuota(id, d, admin);
+  else if ('cuotaUsd' in d) f[FLD.cCuota] = d.cuotaUsd === null || d.cuotaUsd === '' ? null : monto(d.cuotaUsd, 'Cuota mensual');
   if ('fundacion' in d) f[P.cFundacion] = d.fundacion ? diaUno(mes(d.fundacion, 'Fundación')) : null;
   if ('cuotasDesde' in d) f[FLD.cCuotasDesde] = d.cuotasDesde ? diaUno(mes(d.cuotasDesde, 'Cuotas desde')) : null;
   if ('saldoDesde' in d) f[FLD.cSaldoDesde] = d.saldoDesde ? diaUno(mes(d.saldoDesde, 'Saldo desde')) : null;
   if ('saldoInicial' in d) f[FLD.cSaldoInicial] = monto(d.saldoInicial, 'Saldo inicial');
   if ('notas' in d) f[P.cNotas] = texto(d.notas, 5000);
-  if (!Object.keys(f).length) throw new Mal('No hay nada para guardar.');
-  await escribir(TBL.cavas, 'PATCH', [{ id, fields: f }]);
+  if (!Object.keys(f).length && !('cuotaDesde' in d)) throw new Mal('No hay nada para guardar.');
+  if (Object.keys(f).length) await escribir(TBL.cavas, 'PATCH', [{ id, fields: f }]);
   return detalle(id);
 }
 
@@ -286,7 +308,7 @@ export default async function handler(req: any, res: any) {
       return res.status(400).json({ error: 'Acción desconocida.' });
     }
     const d = await leerJson(req);
-    const acciones: Record<string, (d: any) => Promise<unknown>> = { updateCava, updateUsuario, addSocio, upsertGuarda, createPago, createCava, updateVino,
+    const acciones: Record<string, (d: any) => Promise<unknown>> = { updateCava: (x: any) => updateCava(x, u), updateUsuario, addSocio, upsertGuarda, createPago, createCava, updateVino,
       updateLinea: (x: any) => updateLinea(rec(x.id, 'la línea'), x.campo, x.valor), addLinea, deleteLinea: (x: any) => deleteLinea(rec(x.id, 'la línea')),
       // "Visto" saca el pedido del aviso; "Cancelar cambio" (ficha de la cava) lo deja sin efecto: la cuota y el plan vuelven a calcularse sin él
       cambioCuotaVisto: async (x: any) => { await cambioCuota(x.id, 'Visto'); return { cambios: cambiosNuevos(await cargarBase()) }; },

@@ -11,6 +11,7 @@ import './juntadas.css';
 import { FichaVino, PantallaVinos } from './AdminVinos';
 import AdminCompras, { avisoSaldo, numerosMes, type Datos as ComprasDatos } from './AdminCompras';
 import SelectorFlechas from './SelectorFlechas';
+import { planDeCava, type CuotaCava } from '../../api/_lib/plan-regla';
 import './admin.css';
 import './sommelier.css';   // la tarjeta de aviso de la app (.som-card), para "Cambios de plan"
 
@@ -35,6 +36,7 @@ interface CavaFicha extends Omit<Resumen, 'mesActual' | 'socios' | 'sociosNombre
   mesActual: MesActual | null; cuotaSocioUsd: number; saldoInicial: number; saldoDesde: string; cuotasDesde: string; notas: string; grupoId: string | null;
   socios: Socio[]; mesesArs: MesArs[]; guarda: { id: string; mes: string; cuotaArs: number | null; guardaArs: number }[];
   cambioPendiente?: { id: string; usd: number; desde: string } | null;   // pedido desde Tu plan, rige desde un mes que todavía no llegó
+  planCtx?: { cavas: CuotaCava[]; grupos: string[] };   // para la vista previa del plan (planDeCava)
 }
 interface Ficha { dolar: Lista['dolar']; hoy: string; mesHoy: string; usuarios: Persona[]; pagos: Pago[];
   cava: CavaFicha }
@@ -60,7 +62,14 @@ const ars = (n: number) => `${n < 0 ? '−' : ''}$${puntos(Math.abs(n))}`;     /
 const pl = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 const fechaCorta = (f: string) => (f ? `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}` : '—');
 const TIPO_TXT: Record<Tipo, string> = { grupal: 'Grupal', individual: 'Individual', catalogo: 'Solo catálogo' };
-const planDe = (cuotaUsd: number | null) => (cuotaUsd == null ? null : cuotaUsd >= 100 ? 'Gran Reserva' : 'Reserva');
+// la vista previa del plan: la misma regla de toda la app (api/_lib/plan-regla.ts) con la cuota que se está editando. ctx: esta cava, las otras de
+// la persona y sus grupos (lo manda la ficha); sin ctx (cava nueva), la cava sola. Devuelve "Plan X", "Solo catálogo · precio X" o ''.
+function vistaPlan(cuotaUsd: number, base: CuotaCava, ctx?: { cavas: CuotaCava[]; grupos: string[] }): string {
+  const esta: CuotaCava = { ...base, cuotaUsd: cuotaUsd > 0 ? cuotaUsd : null };
+  const cavas = [esta, ...(ctx?.cavas ?? []).filter(x => x.id !== base.id)];
+  const p = planDeCava(esta, cavas, () => new Set(ctx?.grupos ?? []));
+  return p.plan ? `Plan ${p.plan}` : p.precioPor && p.precio ? `Solo catálogo · precio ${p.precio}` : '';
+}
 const wa = (tel: string) => { let d = tel.replace(/\D/g, '').replace(/^0+/, ''); if (!d) return ''; if (!d.startsWith('54')) d = '549' + d.replace(/^15/, ''); return `https://wa.me/${d}`; };
 
 // ── la lista, compartida entre pantallas (se vuelve a pedir después de cada cambio) ──
@@ -321,7 +330,7 @@ function HojaNuevaCava({ lista, onCerrar, onCreada, onParcial }: { lista: Lista;
     if (r.avisoPersonal) { onParcial(); throw new Error(`La cava ${r.numero} se creó. ${r.avisoPersonal}`); }
     onCreada(r.id);
   });
-  const plan = tipo !== 'catalogo' && cuotaN > 0 ? `Plan ${planDe(cuotaN)}` : '';
+  const plan = tipo !== 'catalogo' && cuotaN > 0 ? vistaPlan(cuotaN, { id: 'nueva', cuotaUsd: null, grupo: tipo === 'grupal' ? 'nuevo' : null, duenos: [], miembros: 1 }) : '';
   return (
     <Hoja titulo="Nueva cava" onCerrar={onCerrar}>
       <form className="ses-form" onSubmit={enviar} data-adm="form-nueva">
@@ -612,9 +621,19 @@ function HojaConfig({ f, onCerrar, onGuardado }: { f: Ficha; onCerrar: () => voi
   const [fund, setFund] = useState(c.fundacion.slice(0, 7)), [cd, setCd] = useState(c.cuotasDesde), [sd, setSd] = useState(c.saldoDesde);
   const [si, setSi] = useState(String(c.saldoInicial));
   const grupal = c.tipo === 'grupal';
+  // la cuota nueva rige "Desde" un mes (el en curso o uno posterior; arranca en el siguiente) y se guarda como Cambio de cuota: los meses
+  // pasados no cambian. Si ya había un cambio pendiente, el nuevo lo reemplaza (se avisa antes de guardar).
+  const sinCuota = !grupal && tipo === 'catalogo';
+  const nueva = sinCuota ? 0 : enteroODecimal(cuota) || 0;
+  const cambia = nueva !== (c.cuotaUsd ?? 0);
+  const [desde, setDesde] = useState(sumarMes(f.mesHoy, 1));
+  const hastaDesde = sumarMes(f.mesHoy, 24);
+  const pend = c.cambioPendiente ?? null;
+  const plan = nueva > 0 ? vistaPlan(nueva, { id: c.id, cuotaUsd: null, grupo: grupal ? (c.grupoId ?? 'grupo') : null, duenos: [], miembros: 1,
+    ...(c.planCtx?.cavas.find(x => x.id === c.id) ?? {}) }, c.planCtx) : '';
   const { trabajando, error, enviar } = useEnvio(async () => {
-    const sinCuota = !grupal && tipo === 'catalogo';
-    onGuardado(await pedir<Ficha>('updateCava', { cava: c.id, cuotaUsd: sinCuota ? null : enteroODecimal(cuota), fundacion: fund, cuotasDesde: cd, saldoDesde: sd, saldoInicial: enteroODecimal(si) || 0 }));
+    onGuardado(await pedir<Ficha>('updateCava', { cava: c.id, ...(cambia ? { cuotaUsd: sinCuota ? null : nueva, cuotaDesde: desde } : {}),
+      fundacion: fund, cuotasDesde: cd, saldoDesde: sd, saldoInicial: enteroODecimal(si) || 0 }));
   });
   return (
     <Hoja titulo="Configuración" onCerrar={onCerrar}>
@@ -622,7 +641,21 @@ function HojaConfig({ f, onCerrar, onGuardado }: { f: Ficha; onCerrar: () => voi
         {grupal ? <Campo rotulo="Tipo"><input className="ses-input" value="Grupal" disabled /></Campo> : (
           <Campo rotulo="Tipo"><select className="ses-input" value={tipo} onChange={e => setTipo(e.target.value as 'individual' | 'catalogo')}><option value="individual">Individual</option><option value="catalogo">Solo catálogo</option></select></Campo>
         )}
-        {(grupal || tipo === 'individual') && <Campo rotulo="Cuota mensual (USD)"><input className="ses-input" inputMode="decimal" value={cuota} onChange={e => setCuota(e.target.value)} required /></Campo>}
+        {(grupal || tipo === 'individual') && (
+          <Campo rotulo="Cuota mensual (USD)">
+            <input className="ses-input" inputMode="decimal" value={cuota} onChange={e => setCuota(e.target.value)} required data-adm="cuota" />
+            {plan && <small className="adm-plan" data-adm="plan">{plan}</small>}
+          </Campo>
+        )}
+        {cambia && (
+          <div className="adm-campo" data-adm="cuota-desde">
+            <span className="ses-lbl">Desde</span>
+            <SelectorFlechas variante="rotulo" tono="claro" rotulo={`${mesNombre(desde)} ${desde.slice(0, 4)}`} data={{ rotulo: 'desde', prev: 'desde-prev', next: 'desde-next' }}
+              onPrev={() => setDesde(sumarMes(desde, -1))} onNext={() => setDesde(sumarMes(desde, 1))} sinPrev={desde <= f.mesHoy} sinNext={desde >= hastaDesde}
+              etiquetaPrev="Mes anterior" etiquetaNext="Mes siguiente" />
+            {pend && <small className="adm-gris adm-revisar" data-adm="reemplaza">Reemplaza el cambio pedido para {mesNombre(pend.desde)}: USD {puntos(pend.usd)}.</small>}
+          </div>
+        )}
         <CampoMes rotulo="Fundación" valor={fund} onChange={setFund} vacioOk />
         <CampoMes rotulo="Cuotas desde" valor={cd} onChange={setCd} vacioOk />
         <CampoMes rotulo="Saldo desde" valor={sd} onChange={setSd} vacioOk />
