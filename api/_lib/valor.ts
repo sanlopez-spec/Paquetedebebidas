@@ -206,7 +206,7 @@ export function calcularCompras(todas: FilaBotella[], hoy: string, cfg: ConfigCu
     const plan: PlanPesos = cfg.plan ?? { filas: {}, dolares, cuotaUsdSocio: cfg.cuota / socios };
     const presupuesto = (mes: string) => Math.round(pesosDelMes(mes, plan).cuota * socios);
     // el dólar de la cuota de un mes: el que surge de la cuota cargada en "Guarda por mes", o el oficial de ese mes
-    const dolarCuota = (mes: string) => { const f = plan.filas[mes]; return f && f.cuotaSocio != null && plan.cuotaUsdSocio > 0 ? f.cuotaSocio / plan.cuotaUsdSocio : dolarDe(mes, dolares) ?? 1; };
+    const dolarCuota = (mes: string) => { const f = plan.filas[mes], u = usdSocioDelMes(mes, plan); return f && f.cuotaSocio != null && u > 0 ? f.cuotaSocio / u : dolarDe(mes, dolares) ?? 1; };
     const desde = cfg.saldoDesde || mesHoy;
     const inicio = primerMes && primerMes < desde ? primerMes : desde;
     let saldo = 0;                                    // pesos que pasan del mes anterior
@@ -270,8 +270,11 @@ export interface FilaGuarda { mes: string; cuotaSocio: number | null; guarda: nu
 export interface PlanPesos {
   filas: Record<string, FilaGuarda>;          // por mes (AAAA-MM), de la tabla "Guarda por mes"
   dolares: Record<string, number>;            // dólar oficial de cada mes (tabla Tipo de cambio)
-  cuotaUsdSocio: number;                      // cuota del grupo ÷ socios, en USD
+  cuotaUsdSocio: number;                      // cuota del grupo ÷ socios, en USD (la del mes en curso)
+  usdSocio?: (mes: string) => number;         // la de cada mes (cuotaUSDDelMes ÷ socios, api/_lib/cuota.ts); sin esto, cuotaUsdSocio para todos
 }
+// la cuota por socio en USD de un mes
+export const usdSocioDelMes = (mes: string, plan: PlanPesos) => (plan.usdSocio ? plan.usdSocio(mes) : plan.cuotaUsdSocio);
 // el dólar de un mes: el suyo, o el del mes anterior más cercano, o el primero que haya. null = no hay ninguno.
 export function dolarDe(mes: string, dolares: Record<string, number>): number | null {
   if (dolares[mes] > 0) return dolares[mes];
@@ -282,9 +285,10 @@ export function dolarDe(mes: string, dolares: Record<string, number>): number | 
 // cuota y guarda de un socio en un mes, en pesos. Sin ningún dólar conocido todo queda en USD (enUsd) y la guarda en 0.
 export function pesosDelMes(mes: string, plan: PlanPesos): { cuota: number; guarda: number; enUsd: boolean } {
   const d = dolarDe(mes, plan.dolares);
-  if (!d) return { cuota: plan.cuotaUsdSocio, guarda: 0, enUsd: true };
+  const usd = usdSocioDelMes(mes, plan);
+  if (!d) return { cuota: usd, guarda: 0, enUsd: true };
   const f = plan.filas[mes];
-  return { cuota: f && f.cuotaSocio != null ? f.cuotaSocio : plan.cuotaUsdSocio * d, guarda: f ? f.guarda : 0, enUsd: false };
+  return { cuota: f && f.cuotaSocio != null ? f.cuotaSocio : usd * d, guarda: f ? f.guarda : 0, enUsd: false };
 }
 export interface SocioCuota { id: string; nombre: string; alDia: boolean; meses: number; debe: number; aFavor: number; adeudados: { mes: string; falta: number }[] }   // debe y aFavor en pesos; adeudados: cada mes con deuda y lo que le falta (pesos)
 export interface InformeCuotas {
@@ -295,10 +299,13 @@ export interface InformeCuotas {
   enUsd: boolean;              // sin dólar: los montos de arriba van en USD
 }
 
-export function calcularCuotas(p: { cuota: number; cuotasDesde: string; miembros: MiembroCuota[]; pagos: PagoCuota[]; hoy: string; plan: PlanPesos }): InformeCuotas {
+// cuotaDe: la cuota de la cava (USD, total) de cada mes (cuotaUSDDelMes); sin esto, p.cuota para todos
+export function calcularCuotas(p: { cuota: number; cuotaDe?: (mes: string) => number; cuotasDesde: string; miembros: MiembroCuota[]; pagos: PagoCuota[]; hoy: string; plan: PlanPesos }): InformeCuotas {
   const mesHoy = p.hoy.slice(0, 7);
   const n = Math.max(1, p.miembros.length);
-  const cuotaSocio = p.cuota / n;                              // USD por mes cada uno: lo que valía un pago viejo
+  // USD por mes cada uno, mes por mes (lo que valía un pago viejo de ese mes): la cuota de cada mes si viene en el plan
+  const usdMes = (m: string) => (p.cuotaDe ? p.cuotaDe(m) : p.cuota) / n;
+  const cuotaSocio = usdMes(mesHoy);
   const eps = 0.5;                                             // medio peso
   const socios = p.miembros.map(m => {
     const ini = m.desde && m.desde > p.cuotasDesde ? m.desde : p.cuotasDesde;
@@ -310,7 +317,8 @@ export function calcularCuotas(p: { cuota: number; cuotasDesde: string; miembros
     let fondo = 0;                                             // lo que sobra de un mes y lo que no tiene mes (se aplica al mes más viejo que falte)
     for (const g of p.pagos.filter(g => g.usuario === m.id)) {
       const enPesos = g.pesos && g.pesos > 0 ? g.pesos : null;
-      if (pagado.has(g.mes)) pagado.set(g.mes, pagado.get(g.mes)! + (enPesos ?? (g.monto / cuotaSocio) * pide.get(g.mes)!));
+      const u = usdMes(g.mes);
+      if (pagado.has(g.mes)) pagado.set(g.mes, pagado.get(g.mes)! + (enPesos ?? (u > 0 ? (g.monto / u) * pide.get(g.mes)! : 0)));
       else fondo += enPesos ?? g.monto * (dolarDe(g.mes || mesHoy, p.plan.dolares) ?? 1);
     }
     for (const x of meses) { const v = pagado.get(x)!, t = pide.get(x)!; if (v > t) { fondo += v - t; pagado.set(x, t); } }

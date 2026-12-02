@@ -7,6 +7,8 @@
 // Sólo decide el plan: el presupuesto de Compras sigue saliendo de la cuota de cada cava.
 // Vive en _lib para que Vercel no lo cuente como función.
 import { FLD, TBL, listar } from './sesion.js';
+import { cuotaParaPlan, leerCambios, type CambioCuota } from './cuota.js';
+import { mesHoyAR } from './hoy.js';
 
 export type Plan = 'Reserva' | 'Gran Reserva';
 export const UMBRAL_GRAN_RESERVA = 100;   // USD por mes
@@ -31,17 +33,22 @@ export function planDeCava(c: CuotaCava, sumaPersona: number | null): Plan {
   return sola || (sumaPersona ?? 0) >= UMBRAL_GRAN_RESERVA ? 'Gran Reserva' : 'Reserva';
 }
 
-// Lectura para /api/montos: todas las cavas con su cuota, los grupos de cada persona y los miembros de cada grupo.
-export async function leerCuotas(): Promise<{ cavas: CuotaCava[]; gruposDe: (persona: string) => Set<string> }> {
-  const [cavasR, memR, gruR] = await Promise.all([
+// Lectura para /api/montos: todas las cavas con su cuota PARA EL PLAN (la del último cambio de cuota, aunque rija desde el mes que viene:
+// el plan sube al confirmar; ver api/_lib/cuota.ts), los grupos de cada persona y los miembros de cada grupo.
+export async function leerCuotas(cambiosLeidos?: CambioCuota[]): Promise<{ cavas: CuotaCava[]; gruposDe: (persona: string) => Set<string> }> {
+  const [cavasR, memR, gruR, cambios] = await Promise.all([
     listar(TBL.cavas, [FLD.cCuota, FLD.cGrupo, FLD.cUsuario]),
     listar(TBL.membresias, [FLD.mUsuario, FLD.mGrupo]),
     listar(TBL.grupos, [FLD.gMiembros]),
+    cambiosLeidos ? Promise.resolve(cambiosLeidos) : leerCambios(),
   ]);
+  const mesHoy = mesHoyAR();
   const miembrosDe = new Map(gruR.map(g => [g.id, Number(g.fields[FLD.gMiembros]) || 1]));
   const cavas: CuotaCava[] = cavasR.map(r => {
     const f = r.fields ?? {}, raw = f[FLD.cCuota], grupo = ((f[FLD.cGrupo] ?? []) as string[])[0] ?? null;
-    return { id: r.id, cuotaUsd: raw === undefined || raw === null || raw === '' || !Number.isFinite(Number(raw)) ? null : Number(raw),
+    const fila = raw === undefined || raw === null || raw === '' || !Number.isFinite(Number(raw)) ? null : Number(raw);
+    const paraPlan = cuotaParaPlan({ id: r.id, cuotaUsd: fila }, mesHoy, cambios);
+    return { id: r.id, cuotaUsd: paraPlan > 0 ? paraPlan : fila,
       grupo, duenos: ((f[FLD.cUsuario] ?? []) as string[]).slice(0, 1), miembros: grupo ? (miembrosDe.get(grupo) ?? 1) : 1 };
   });
   const gruposDe = (persona: string) => new Set(memR.filter(m => ((m.fields[FLD.mUsuario] ?? []) as string[]).includes(persona)).flatMap(m => (m.fields[FLD.mGrupo] ?? []) as string[]));

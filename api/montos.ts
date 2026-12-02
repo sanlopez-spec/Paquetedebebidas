@@ -11,6 +11,8 @@
 // Es plata: sale sólo de acá (con sesión de socio de la cava o Admin), nunca de api/cava.ts.
 import { hoyAR } from './_lib/hoy.js';
 import { handlerCavaClub } from './_lib/cava-club.js';
+import { handlerTuPlan } from './_lib/tu-plan.js';
+import { cuotaONull, cuotaUSDDelMes, leerCambios } from './_lib/cuota.js';
 import { FLD, TBL, cavasDe, listar, sesionDe } from './_lib/sesion.js';
 
 // Consumos: Costo USD (rollup) y los lookups del vino; Botellas: Vivino; Juntadas: para saber de qué juntada es cada consumo
@@ -31,6 +33,8 @@ const redondear = (m: Montos): Montos => ({ pagaste: r2(m.pagaste), valorHoy: r2
 export default async function handler(req: any, res: any) {
   // la cava del club (lectura y asignar / comprar): vive acá para no sumar funciones (api/_lib/cava-club.ts)
   if (req.query?.accion === 'cava-club') return handlerCavaClub(req, res);
+  // Tu plan (lectura y subir la cuota de la cava personal): api/_lib/tu-plan.ts
+  if (req.query?.accion === 'plan') return handlerTuPlan(req, res);
   res.setHeader('Cache-Control', 'private, no-store');
   if (req.method !== 'GET') return res.status(405).json({ error: 'Método no permitido' });
   try {
@@ -76,7 +80,11 @@ export default async function handler(req: any, res: any) {
     });
     // cuota y saldo de arranque: viven en la fila de la cava (no en la lista de cavas que viaja a todos)
     const cf = (await listar(TBL.cavas, [FLD.cCuota, FLD.cSaldoInicial, FLD.cSaldoDesde, FLD.cCuotasDesde, FLD.cGrupo, FLD.cUsuario], `RECORD_ID()='${cavaId}'`))[0]?.fields ?? {};
-    const cuota = cf[FLD.cCuota] === undefined || cf[FLD.cCuota] === null || cf[FLD.cCuota] === '' ? null : Number(cf[FLD.cCuota]);
+    // la cuota de cada mes sale de los Cambios de cuota (api/_lib/cuota.ts): la del mes en curso y, para la cuenta, la de cada mes
+    const cambios = await leerCambios();
+    const filaCuota = { id: cavaId, cuotaUsd: cf[FLD.cCuota] === undefined || cf[FLD.cCuota] === null || cf[FLD.cCuota] === '' ? null : Number(cf[FLD.cCuota]) };
+    const cuotaDe = (mes: string) => cuotaUSDDelMes(filaCuota, mes, cambios);
+    const cuota = cuotaONull(cuotaDe(hoyAR().slice(0, 7)));
     // cuota y guarda en pesos, mes por mes: la tabla "Guarda por mes", leída por id (si no se puede leer, guarda 0 y cuota = USD × dólar del mes)
     const nSocios = Math.max(1, cava.miembros);
     const filasGuarda: Record<string, FilaGuarda> = {};
@@ -94,11 +102,12 @@ export default async function handler(req: any, res: any) {
     // el mes en curso usa el dólar del mes en curso, también el primer pedido del mes (cuando la fila todavía se está creando)
     const dolarHoy = await getDolarDelMes().catch(() => null);
     if (dolarHoy) dolares[dolarHoy.mes] = dolarHoy.valor;
-    const plan: PlanPesos = { filas: filasGuarda, dolares, cuotaUsdSocio: Number.isFinite(cuota) ? cuota! / nSocios : 0 };
+    const plan: PlanPesos = { filas: filasGuarda, dolares, cuotaUsdSocio: Number.isFinite(cuota) ? cuota! / nSocios : 0, usdSocio: m => cuotaDe(m) / nSocios };
     // el plan que ve la persona en esta cava: Gran Reserva si la cava llega sola a USD 100 o si la persona suma USD 100 entre todas sus
     // cavas. La persona es quien mira si es de la cava; un Admin que mira la cava individual de otro ve el plan del dueño.
-    const { cavas: cuotasCavas, gruposDe } = await leerCuotas();
-    const estaCava = { ...(cuotasCavas.find(c => c.id === cavaId) ?? { id: cavaId, grupo: null, duenos: [], miembros: nSocios }), cuotaUsd: Number.isFinite(cuota) ? cuota : null };
+    // (la cuota de cada cava para el plan es la del último cambio, aunque rija desde el mes que viene: el plan sube al confirmar)
+    const { cavas: cuotasCavas, gruposDe } = await leerCuotas(cambios);
+    const estaCava = cuotasCavas.find(c => c.id === cavaId) ?? { id: cavaId, grupo: null, duenos: [], miembros: nSocios, cuotaUsd: cuota };
     const persona = cava.propia ? u.id : (!estaCava.grupo ? estaCava.duenos[0] ?? null : null);
     const planCava = planDeCava(estaCava, persona ? sumaDePersona(persona, gruposDe(persona), cuotasCavas) : null);
     // la tarjeta del mes: la cuenta corriente en pesos (presupuesto = la cuota por socio en pesos de ese mes × socios; ver calcularCompras)
@@ -119,7 +128,7 @@ export default async function handler(req: any, res: any) {
       }
       const pg = (await listar(TBL.pagos, [FLD.pUsuario, FLD.pCava, FLD.pMes, FLD.pMonto, FLD.pPesos])).filter(p => (p.fields[FLD.pCava] ?? []).includes(cavaId));
       const pagos: PagoCuota[] = pg.map(p => ({ usuario: (p.fields[FLD.pUsuario] ?? [])[0] ?? '', mes: String(p.fields[FLD.pMes] ?? '').trim(), monto: Number(p.fields[FLD.pMonto]) || 0, pesos: Number(p.fields[FLD.pPesos]) || 0 }));
-      if (miembrosCuota.length) cuotas = { ...calcularCuotas({ cuota: cuota!, cuotasDesde, miembros: miembrosCuota, pagos, hoy, plan }), vos: u.id };
+      if (miembrosCuota.length) cuotas = { ...calcularCuotas({ cuota: cuota!, cuotaDe, cuotasDesde, miembros: miembrosCuota, pagos, hoy, plan }), vos: u.id };
     }
     // Posición en cava: sólo de las que siguen en guarda; varias botellas del mismo vino se juntan. Se muestra tal cual viene.
     const posiciones: Record<string, string> = {};

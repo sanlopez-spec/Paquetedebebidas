@@ -10,6 +10,7 @@ import { calcularCompras, ORIGEN_CLUB, type FilaBotella, type FilaGuarda, type M
 import { dolaresPorMes, getDolarDelMes } from './dolar.js';
 import { leerCuotas, planDeCava, sumaDePersona, type Plan } from './plan.js';
 import { ahoraAR } from './hoy.js';
+import { cuotaONull, cuotaUSDDelMes, leerCambios } from './cuota.js';
 
 export const T_CAVA_CLUB = 'tblBlaxiGlB0rVH8k';
 // tabla Cava del club: una fila por producto
@@ -88,18 +89,22 @@ async function contexto(u: Usuario, cavaId: string): Promise<Contexto | null> {
   if (!visibles.length) return null;
 
   const ven = ventanaDe();
+  const cambios = await leerCambios();
   const [botR, cuotas, guardaR, dol] = await Promise.all([
     listar(TBL.botellas, CAMPOS_BOT),
-    leerCuotas(),
+    leerCuotas(cambios),
     listar(TBL.guarda, [FLD.gpMes, FLD.gpCava, FLD.gpCuota, FLD.gpGuarda]),
     (async () => { const d = await dolaresPorMes().catch(() => ({} as Record<string, number>)); const h = await getDolarDelMes().catch(() => null); if (h) d[h.mes] = h.valor; return d; })(),
   ]);
 
-  // el plan: la misma regla de toda la app (api/_lib/plan.ts). Sin plan = la persona no pone nada por mes en ninguna cava.
+  // el plan: la misma regla de toda la app (api/_lib/plan.ts, con la cuota para el plan: sube al confirmar un cambio). Sin plan = la persona
+  // no pone nada por mes en ninguna cava. La cuota de la cuenta es la de cada mes (api/_lib/cuota.ts).
   const cuotaRaw = Number(cf[FLD.cCuota]);
-  const cuota = Number.isFinite(cuotaRaw) && cuotaRaw > 0 ? cuotaRaw : null;
+  const filaCuota = { id: cavaId, cuotaUsd: Number.isFinite(cuotaRaw) && cuotaRaw > 0 ? cuotaRaw : null };
+  const cuotaDe = (mes: string) => cuotaUSDDelMes(filaCuota, mes, cambios);
+  const cuota = cuotaONull(cuotaDe(ven.mes));
   const suma = sumaDePersona(u.id, cuotas.gruposDe(u.id), cuotas.cavas);
-  const estaCava = { ...(cuotas.cavas.find(c => c.id === cavaId) ?? { id: cavaId, grupo: null, duenos: [u.id], miembros: 1 }), cuotaUsd: cuota };
+  const estaCava = cuotas.cavas.find(c => c.id === cavaId) ?? { id: cavaId, grupo: null, duenos: [u.id], miembros: 1, cuotaUsd: cuota };
   const plan: Plan | null = suma > 0 ? planDeCava(estaCava, suma) : null;
 
   // la cuenta del mes (la misma función de la tarjeta del mes): lo que le queda = Para comprar − Comprado
@@ -118,7 +123,7 @@ async function contexto(u: Usuario, cavaId: string): Promise<Contexto | null> {
       pagadoArs: num(x[B.pagadoArs]), seCobraEn: String(x[BC.seCobraEn] ?? '').trim() }; });
     const inf = calcularCompras(filas, ven.mes + '-' + String(ven.dia).padStart(2, '0'), {
       cuota, saldoInicial: Number(cf[FLD.cSaldoInicial]) || 0, saldoDesde: String(cf[FLD.cSaldoDesde] ?? '').slice(0, 7), dolares: dol,
-      plan: { filas: filasPlan, dolares: dol, cuotaUsdSocio: cuota }, socios: 1,
+      plan: { filas: filasPlan, dolares: dol, cuotaUsdSocio: cuota, usdSocio: cuotaDe }, socios: 1,
     });
     cuentaMes = inf.meses.find(m => m.mes === ven.mes) ?? null;
   }

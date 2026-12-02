@@ -9,6 +9,7 @@ import { calcularCompras, dolarDe, ORIGEN_CLUB, type FilaBotella, type FilaGuard
 import { dolaresPorMes, getDolarDelMes } from './dolar.js';
 import { enVentana, sociosConMail } from './escasos.js';
 import { hoyAR } from './hoy.js';
+import { cuotaONull, cuotaUSDDelMes, leerCambios } from './cuota.js';
 
 const sumarMesA = (ym: string) => { const [a, m] = ym.split('-').map(Number); return m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, '0')}`; };
 export class Mal extends Error { constructor(m: string, public estado = 400) { super(m); } }
@@ -71,10 +72,11 @@ export function opcionesDe(todas: any[]) {
 }
 
 export async function comprasMes(cavaId: string, mesPedido?: string) {
-  const [todas, cavaR, dol] = await Promise.all([
+  const [todas, cavaR, dol, cambios] = await Promise.all([
     todasLasBotellas(),
     listar(TBL.cavas, [FLD.cCuota, FLD.cSaldoInicial, FLD.cSaldoDesde, FLD.cCuotasDesde, FLD.cGrupo, FLD.cUsuario], `RECORD_ID()='${cavaId}'`),
     dolares(),
+    leerCambios(),
   ]);
   const cava = cavaR[0];
   if (!cava) throw new Mal('No encontramos esa cava.', 404);
@@ -92,8 +94,11 @@ export async function comprasMes(cavaId: string, mesPedido?: string) {
     id: b.id, origen: txt(x[B.origen]), cantidad: num(x[B.cantidad]), enGuarda: num(x[B.enGuarda]), fecha: String(x[B.fecha] ?? ''),
     pagado: num(x[B.pagadoUsd]), sugerido: num(x[B.sugeridoUsd]), valorEst: num(x[B.valorEst]), gananciaEstiba: num(x[B.gananciaEstiba]),
     icono: !!x[B.icono], formato: txt(x[B.formato]), vino: String(x[B.vino] ?? ''), anada: String(x[B.anada] ?? ''), bodega: txt(x[B.bodega]), cepa: txt(x[B.cepa]), pagadoArs: num(x[B.pagadoArs]), seCobraEn: String(x[B.seCobraEn] ?? '').trim() }; });
+  // la cuota de cada mes (api/_lib/cuota.ts): la del mes en curso decide si hay cuenta; cada mes usa la suya
   const cf = cava.fields, cuotaRaw = Number(cf[FLD.cCuota]);
-  const cuota = Number.isFinite(cuotaRaw) && cuotaRaw > 0 ? cuotaRaw : null;
+  const filaCuota = { id: cavaId, cuotaUsd: Number.isFinite(cuotaRaw) && cuotaRaw > 0 ? cuotaRaw : null };
+  const cuotaDe = (m: string) => cuotaUSDDelMes(filaCuota, m, cambios);
+  const cuota = cuotaONull(cuotaDe(mesHoy));
   // la cuota por socio en pesos de cada mes ("Guarda por mes", como Cuotas) y cuántos socios la pagan (como panel.ts)
   const grupo = ((cf[FLD.cGrupo] ?? []) as string[])[0];
   const [guardaR, memR] = await Promise.all([listar(TBL.guarda, [FLD.gpMes, FLD.gpCava, FLD.gpCuota, FLD.gpGuarda]), grupo ? listar(TBL.membresias, [FLD.mUsuario, FLD.mGrupo]) : Promise.resolve([])]);
@@ -114,7 +119,7 @@ export async function comprasMes(cavaId: string, mesPedido?: string) {
   const meses = [...lista].sort().map(m => ({ mes: m, botellas: Math.round(porMes.get(m) ?? 0) }));
   const informe = calcularCompras(filas, hoyAR(), {
     cuota, saldoInicial: Number(cf[FLD.cSaldoInicial]) || 0, saldoDesde, dolares: dol,
-    plan: { filas: filasPlan, dolares: dol, cuotaUsdSocio: cuota ? cuota / socios : 0 }, socios,
+    plan: { filas: filasPlan, dolares: dol, cuotaUsdSocio: cuota ? cuota / socios : 0, usdSocio: m => cuotaDe(m) / socios }, socios,
   });
   // el renglón del mail de vino súper escaso: sólo si el mes tiene vinos de 4,7 o más dentro de la ventana del mail
   const hayEscasos = lineas.some(l => enVentana(`${mes}-01`, l.vivino ?? 0, ORIGEN_CLUB, hoyAR().slice(0, 7)));

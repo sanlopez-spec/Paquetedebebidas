@@ -2,7 +2,7 @@
 // Sin ?action= devuelve, como siempre, la lista de "Otras cavas" (cavas que no son del Admin) y nada más.
 // ?action=escasos: el mail de vino súper escaso (api/_lib/escasos.ts). Lo acepta el cron diario de Vercel (GET con el user-agent vercel-cron, o
 // con CRON_SECRET si está cargado) o una sesión de Admin (POST { cava, prueba? }); si no, 401.
-// Con ?action= (GET: list, detail, usuarios, comprasMes, vinos · POST: updateCava, updateUsuario, addSocio, upsertGuarda, createPago, createCava, updateLinea, addLinea, deleteLinea):
+// Con ?action= (GET: list, detail, usuarios, comprasMes, vinos, cambiosCuota · POST: cambioCuotaVisto, cambioCuotaCancelar, updateCava, updateUsuario, addSocio, upsertGuarda, createPago, createCava, updateLinea, addLinea, deleteLinea):
 // cada acción valida la sesión y la casilla Admin; si no es Admin responde 403 y no lee ni escribe nada.
 // El token de escritura de Airtable sólo vive acá (servidor). api/cava.ts (público) no se toca.
 import { FLD, TBL, cavasDe, leerJson, sesionDe } from './_lib/sesion.js';
@@ -11,6 +11,7 @@ import { estadoDominio, estadoMail } from './_lib/resendEstado.js';
 import { catalogo, updateVino } from './_lib/catalogo-admin.js';
 import { Mal, addLinea, comprasMes, deleteLinea, updateLinea, vinos } from './_lib/compras-admin.js';
 import { P, T_GUARDA, cargarBase, escribir, primerNombre, rotuloNumero, r2, type Base, type CavaPanel } from './_lib/panel.js';
+import { CC, T_CAMBIOS, leerCambios } from './_lib/cuota.js';
 
 const REC = /^rec[A-Za-z0-9]{14}$/, MES = /^\d{4}-\d{2}$/, DIA = /^\d{4}-\d{2}-\d{2}$/;
 const MEDIOS = ['Transferencia', 'Mercado Pago', 'Efectivo', 'Otro'];
@@ -35,7 +36,7 @@ async function lista() {
   for (const c of b.cavas) for (const s of c.socios) distintos.add(s.id);
   const cavas = b.cavas.map(resumen);
   return {
-    dolar: b.dolar, mesHoy: b.mesHoy, porRevisar: b.porRevisar, vinosPorRevisar: b.vinosPorRevisar, cavas,
+    dolar: b.dolar, mesHoy: b.mesHoy, porRevisar: b.porRevisar, vinosPorRevisar: b.vinosPorRevisar, cavas, cambios: cambiosNuevos(b),
     usuarios: b.usuarios.map(u => ({ id: u.id, nombre: u.nombre, email: u.email })),
     totales: {
       cavas: cavas.length, grupales: cavas.filter(c => c.tipo === 'grupal').length, individuales: cavas.filter(c => c.tipo === 'individual').length,
@@ -44,6 +45,17 @@ async function lista() {
       deudaArs: cavas.reduce((t, c) => t + c.deuda.ars, 0), deudores: cavas.reduce((t, c) => t + c.deuda.n, 0),
     },
   };
+}
+
+// los pedidos de "Tu plan" que el Admin todavía no vio (el aviso de arriba de Cavas), del más nuevo al más viejo
+const cambiosNuevos = (b: Base) => b.cambios.filter(c => c.estado === 'Nuevo').sort((a, z) => z.pedidoEl.localeCompare(a.pedidoEl));
+async function cambioCuota(id: unknown, estado: 'Visto' | 'Cancelado') {
+  const cid = rec(id, 'el cambio');
+  const c = (await leerCambios()).find(x => x.id === cid);
+  if (!c) throw new Mal('No encontramos ese cambio.', 404);
+  if (estado === 'Cancelado' && c.estado === 'Cancelado') throw new Mal('Ese cambio ya estaba cancelado.', 409);
+  await escribir(T_CAMBIOS, 'PATCH', [{ id: cid, fields: { [CC.estado]: estado } }]);
+  return c;
 }
 
 function ficha(b: Base, id: string) {
@@ -167,7 +179,7 @@ async function createPago(d: any) {
   const c = b.cavas.find(x => x.id === cavaId);
   const s = c?.socios.find(x => x.id === uid);
   if (!c || !s) throw new Mal('Ese socio no es de esta cava.');
-  if (!c.cuotaUsd || c.cuotaSocioUsd <= 0) throw new Mal('La cava no tiene cuota.');
+  if (!c.mesesArs.length) throw new Mal('La cava no tiene cuota.');
   const filas = meses.map(m => { const x = c.mesesArs.find(y => y.mes === m); if (!x) throw new Mal(`El mes ${m} está fuera del rango de cuotas.`); return x; });
   // los meses se completan en orden; el último queda parcial; si sobra, se suma al último mes (queda a favor)
   const ars = filas.map(x => { const t = Math.min(resto, x.totalArs); resto -= t; return t; });
@@ -177,7 +189,7 @@ async function createPago(d: any) {
   const records = usados.map(({ x, ars: a }) => ({ fields: {
     [P.pPago]: c.tipo === 'grupal' ? `${corto} · ${x.mes}` : `${corto} · ${c.numero} · ${x.mes}`,
     [FLD.pUsuario]: [uid], [FLD.pCava]: [cavaId], [FLD.pMes]: x.mes,
-    [FLD.pMonto]: r2(c.cuotaSocioUsd * (a / x.totalArs)), [P.pArs]: Math.round(a), [P.pDolar]: r2(x.dolarUsado),
+    [FLD.pMonto]: r2(x.usdSocio * (a / x.totalArs)), [P.pArs]: Math.round(a), [P.pDolar]: r2(x.dolarUsado),
     [P.pMedio]: medio, [P.pFecha]: fecha, ...(notas ? { [P.pNotas]: notas } : {}),
   } }));
   await escribir(TBL.pagos, 'POST', records);
@@ -264,6 +276,7 @@ export default async function handler(req: any, res: any) {
       if (action === 'comprasMes') return res.status(200).json(await comprasMes(rec(String(req.query?.cava ?? ''), 'la cava'), String(req.query?.mes ?? '') || undefined));
       if (action === 'catalogo') return res.status(200).json(await catalogo());   // (no 'vinos': ese ya es el buscador de "+ Agregar vino")
       if (action === 'vinos') return res.status(200).json(await vinos(String(req.query?.q ?? '')));
+      if (action === 'cambiosCuota') return res.status(200).json({ cambios: cambiosNuevos(await cargarBase()) });
       // el estado de un mail en Resend (la prueba del vino escaso) y si el dominio del remitente está verificado
       if (action === 'escasosEstado') {
         const id = String(req.query?.id ?? '');
@@ -274,7 +287,10 @@ export default async function handler(req: any, res: any) {
     }
     const d = await leerJson(req);
     const acciones: Record<string, (d: any) => Promise<unknown>> = { updateCava, updateUsuario, addSocio, upsertGuarda, createPago, createCava, updateVino,
-      updateLinea: (x: any) => updateLinea(rec(x.id, 'la línea'), x.campo, x.valor), addLinea, deleteLinea: (x: any) => deleteLinea(rec(x.id, 'la línea')) };
+      updateLinea: (x: any) => updateLinea(rec(x.id, 'la línea'), x.campo, x.valor), addLinea, deleteLinea: (x: any) => deleteLinea(rec(x.id, 'la línea')),
+      // "Visto" saca el pedido del aviso; "Cancelar cambio" (ficha de la cava) lo deja sin efecto: la cuota y el plan vuelven a calcularse sin él
+      cambioCuotaVisto: async (x: any) => { await cambioCuota(x.id, 'Visto'); return { cambios: cambiosNuevos(await cargarBase()) }; },
+      cambioCuotaCancelar: async (x: any) => { const c = await cambioCuota(x.id, 'Cancelado'); return detalle(c.cava); } };
     if (!acciones[action]) return res.status(400).json({ error: 'Acción desconocida.' });
     return res.status(200).json(await acciones[action](d));
   } catch (e) {
