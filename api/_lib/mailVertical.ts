@@ -7,8 +7,8 @@ export interface VerticalMail {
   vino: string; bodega: string; region: string;
   anios: { an: number; botellas: number; nueva: boolean }[];   // de la más vieja a la más nueva
   botellas: number;
-  yaExistia: boolean;       // ya era una vertical antes de lo que entró ahora
-  sumadas: number;          // añadas que entraron y todavía no se habían avisado
+  yaExistia: boolean;       // tiene al menos una añada que no es "nueva" (el asunto dice cuántas suma)
+  sumadas: number;          // cuántas añadas son "nueva"
 }
 
 const BAJADA = 'La misma etiqueta en distintas cosechas. Guardadas juntas, se pueden abrir lado a lado y ver qué cambia de un año a otro.';

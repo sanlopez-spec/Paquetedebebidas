@@ -3,8 +3,8 @@
 // Qué es una vertical: lo mismo que en Colecciones (api/_lib/colecciones.ts): botellas en guarda, con añada y sin "Datos por revisar",
 // el mismo vino en 3 o más añadas.
 // Qué está pendiente: una vertical con al menos una botella "Compra club" que ingresó el mes en curso o el anterior y sin "Mail de colección
-// vertical", y con al menos una añada que todavía no se anunció (así una vertical vieja, o volver a comprar una añada que ya estaba, no
-// dispara nada). Todas las pendientes de una cava van en un solo mail, a cada socio con mail. Después de mandar se marcan las botellas que lo
+// vertical", y con al menos una añada "nueva": comprada ahora por el club, que no estaba en la colección ni se avisó (así una vertical vieja, o
+// volver a comprar una añada que ya estaba, no dispara nada). Los aportes y regalos cuentan en la colección pero nunca son "nueva". Todas las pendientes de una cava van en un solo mail, a cada socio con mail. Después de mandar se marcan las botellas que lo
 // dispararon; si Resend no pudo mandar ninguno, no se marca (sale al día siguiente).
 // La prueba manda sólo al mail del Admin, con "PRUEBA · ", lo que saldría hoy (si no queda nada pendiente, lo de estos dos meses aunque ya se
 // haya mandado) y no marca nada.
@@ -59,24 +59,22 @@ export function verticalesDe(filas: any[], mesHoy: string, ignorarMarcas = false
     // las marcas se miran en todas las botellas del vino (también las ya abiertas: un aviso no se repite porque se haya tomado)
     const fechasMail = todas.map(b => b.mail).filter(Boolean).sort();
     const ultimoMail = fechasMail[fechasMail.length - 1] ?? '';
+    const disparan = guarda.filter(b => b.origen === ORIGEN && reciente(b.fecha) && (ignorarMarcas || !b.mail));
     const detalle = anios.map(an => {
       const delAnio = guarda.filter(b => b.anada === an);
-      const nueva = delAnio.every(b => reciente(b.fecha));             // entró en estos dos meses
-      const marcada = todas.some(b => b.anada === an && b.mail);
-      // una añada sin compra del club (un regalo) que ya estaba cuando salió el último mail, salió en ese mail
-      const yaEstaba = !!ultimoMail && !delAnio.some(b => b.origen === ORIGEN) && delAnio.every(b => b.fecha <= ultimoMail);
-      return { an, botellas: delAnio.reduce((t, b) => t + b.qty, 0), nueva, sinAnunciar: nueva && (ignorarMarcas || (!marcada && !yaEstaba)) };
+      // "nueva": alguna botella es de las que disparan el mail (un aporte o un regalo nunca lo es), y la añada no estaba ya en la colección ni se avisó
+      const nueva = disparan.some(b => b.anada === an) && delAnio.every(b => reciente(b.fecha)) && (ignorarMarcas || !todas.some(b => b.anada === an && b.mail));
+      return { an, botellas: delAnio.reduce((t, b) => t + b.qty, 0), nueva };
     });
-    const sumadas = detalle.filter(a => a.sinAnunciar).length;
-    const disparan = guarda.filter(b => b.origen === ORIGEN && reciente(b.fecha) && (ignorarMarcas || !b.mail)).map(b => b.id);
+    const nuevas = detalle.filter(a => a.nueva).length;
     const primera = guarda[0];
     out.push({
       clave, vino: sinFormato(primera.vino), bodega: primera.bodega, region: primera.region,
-      anios: detalle.map(({ an, botellas, nueva }) => ({ an, botellas, nueva })),
+      anios: detalle,
       botellas: detalle.reduce((t, a) => t + a.botellas, 0),
-      sumadas, yaExistia: anios.length - sumadas >= MIN_COLECCION,
-      pendiente: disparan.length > 0 && sumadas > 0,
-      disparan,
+      sumadas: nuevas, yaExistia: nuevas < anios.length,
+      pendiente: nuevas > 0,
+      disparan: disparan.map(b => b.id),
       mandado: ultimoMail && reciente(ultimoMail) ? ultimoMail : null,
     });
   }

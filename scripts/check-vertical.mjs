@@ -106,7 +106,7 @@ try {
   resultados.push(check('1. un solo mail "Tu cava acaba de sumar una colección vertical", "3 añadas · 3 botellas", las tres "nueva", texto previo, ningún "$", a 320 px no se sale',
     m1.length === 1 && m1[0].to[0] === 'socio@example.com' && m1[0].subject === 'Tu cava acaba de sumar una colección vertical' && /3 añadas · 3 botellas/.test(t1) && nuevas(m1[0].html) === 3
       && /El Enemigo Malbec en 3 añadas: 2022, 2023 y 2024/.test(t1) && /CAVA #002/.test(t1) && /Aleanna · Gualtallary/.test(t1) && /Ya está guardada en tu cava\./.test(t1) && /Verla en la app/.test(t1)
-      && /https:\/\/edb\.com\.ar\/club\/cava#colecciones/.test(m1[0].html + m1[0].text) && /2022 \(nueva\) · 2023 \(nueva\) · 2024 \(nueva\)/.test(m1[0].text) && !/\$/.test(m1[0].html + m1[0].text) && ancho.sw <= ancho.iw,
+      && /https:\/\/edb\.com\.ar\/club\/cava\?cava=002#colecciones/.test(m1[0].html + m1[0].text) && /2022 \(nueva\) · 2023 \(nueva\) · 2024 \(nueva\)/.test(m1[0].text) && !/\$/.test(m1[0].html + m1[0].text) && ancho.sw <= ancho.iw,
     JSON.stringify({ n: m1.length, asunto: m1[0]?.subject, ancho, t1 })));
 
   // ── 2 · qué no sale, y la añada que se suma ──
