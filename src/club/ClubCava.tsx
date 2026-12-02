@@ -20,6 +20,7 @@ import PantallaValor from './InformeValor';
 import SelectorFlechas from './SelectorFlechas';
 import { PiggyBank } from 'lucide-react';
 import { TarjetaMeses, BarraAsignado, progresoMes, BloqueCuotas, LoUltimoQueEntro, RegalosYAportes, InvitacionClub } from './Compras';
+import { PantallaTuPlan, useTuPlan } from './TuPlan';
 import { EntradaCavaClub, PantallaCavaClub, asignaHasta10, avisoInicioClub, nombreMes as nombreMesClub, useCavaClub } from './CavaClub';
 import { useLocation, useNavigate } from 'react-router';
 import './club.css';
@@ -196,6 +197,7 @@ const COLOR_SEC = {
 // Todas las pantallas de la app. '' es el Inicio.
 const PANTALLAS = [
   'cava', 'cepas', 'geografia', 'anadas', 'calidad', 'colecciones', 'catalogo', 'consumos', 'compras', 'valor',
+  'plan',   // Tu plan: no es un ítem de la barra (queda marcada la pantalla de donde se vino)
 ] as const;
 type SectionId = typeof PANTALLAS[number] | '';
 // Deslizar entre secciones: más de 60 px, el doble de horizontal que de vertical, no desde los bordes (24 px)
@@ -2554,6 +2556,15 @@ export default function ClubCava() {
   }
   // Las pantallas de "Mi cava" vuelven a Mi cava, no al Inicio.
   function goBack() { goSection('cava'); }
+  // Tu plan (#plan) vuelve a la pantalla de donde se vino (si se entró directo, al Inicio) y deja marcada esa pantalla en la barra
+  const rutaPrevia = useRef<{ s: SectionId; detalle: string } | null>(null);
+  const origenPlan = useRef<{ s: SectionId; detalle: string } | null>(null);
+  useEffect(() => {
+    if (section === 'plan') { if (!origenPlan.current) origenPlan.current = rutaPrevia.current; }
+    else { origenPlan.current = null; rutaPrevia.current = { s: section, detalle: ruta.detalle }; }
+  }, [section, ruta.detalle]);
+  const desdePlan = section === 'plan' ? (origenPlan.current ?? rutaPrevia.current) : null;
+  const abrirPlan = () => goSection('plan');
   // Un link viejo (#botellas…) se reescribe a #catalogo… sin agregar un paso al historial.
   useEffect(() => {
     if (!isStandalone || !location.hash.startsWith('#botellas')) return;
@@ -2591,6 +2602,8 @@ export default function ClubCava() {
   const cavaPedida = cavaAct && !(esGrupal(cavaAct) && cavaAct.nombre.includes('001')) ? cavaAct.id : null;
   // la cava del club: sólo cavas individuales de la persona (el servidor valida todo; si no aplica, viene inactiva y no se ve nada)
   const club = useCavaClub(cavaAct && !esGrupal(cavaAct) && cavaAct.propia ? cavaAct.id : null);
+  // Tu plan: se lee al abrir #plan (la cava elegida, si es su cava personal; si no, la primera)
+  const tuPlan = useTuPlan(ruta.s === 'plan' && !!ses.sesion, ses.cavaId ?? null);
   const cavaPrevia = useRef(cavaPedida);
   useEffect(() => {
     if (cavaPrevia.current === cavaPedida) return;
@@ -2830,7 +2843,8 @@ export default function ClubCava() {
         {/* en desktop (900 px o más) las secciones viven acá y la barra de abajo desaparece */}
         <nav className="tab-nav" aria-label="Secciones de la app">
           {NAV.map(n => {
-            const on = (section === '' ? '' : (EN_MI_CAVA.has(section) ? 'cava' : section)) === n.id;
+            const sv = section === 'plan' ? (desdePlan?.s ?? '') : section;
+            const on = (sv === '' ? '' : (EN_MI_CAVA.has(sv) ? 'cava' : sv)) === n.id;
             return <button key={n.id || 'inicio'} type="button" className={'tab-nav-item' + (on ? ' on' : '')} data-pantalla-top={n.id || 'inicio'}
               aria-current={on ? 'page' : undefined} onClick={() => goSection(n.id as SectionId)}>{n.label}</button>;
           })}
@@ -3268,7 +3282,8 @@ export default function ClubCava() {
       )}
   </>);
 
-  const navActivo = section === '' ? '' : (EN_MI_CAVA.has(section) ? 'cava' : section);
+  const secVista = section === 'plan' ? (desdePlan?.s ?? '') : section;
+  const navActivo = secVista === '' ? '' : (EN_MI_CAVA.has(secVista) ? 'cava' : secVista);
   const barra = <BarraApp activo={navActivo} ir={goSection} />;
   // la lista de cavas (desde el selector de la cabecera o la franja del admin): en todas las pantallas
   const hojaCavasNodo = hojaCavas ? <HojaCavas ancla={anclaCavas} onCerrar={() => setHojaCavas(false)} /> : null;
@@ -3385,6 +3400,27 @@ export default function ClubCava() {
         {barra}
         {hojaCavasNodo}
         {hojasJt}
+      </div>
+    );
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  // TU PLAN (#plan): sólo con sesión; la barra de abajo queda en la pantalla de donde se vino
+  // ─────────────────────────────────────────────────────────────────
+  if (section === 'plan') {
+    const vieneDeClub = desdePlan?.s === 'compras' && desdePlan.detalle === 'club';
+    return (
+      <div className="club-root tablero-app" ref={rootRef} data-pantalla="plan">
+        {SVG_SYMBOLS}
+        {header}
+        {ses.sesion
+          ? <PantallaTuPlan l={tuPlan.l} error={tuPlan.error} pedir={tuPlan.pedir} deClub={vieneDeClub}
+              onVolver={() => (desdePlan ? goSection(desdePlan.s, desdePlan.detalle) : goSection(''))}
+              onVolverClub={() => goSection('compras', 'club')}
+              panel={pp => <PanelDetalle clave={pp.clave} titulo={pp.titulo} subtitulo={pp.subtitulo} cajas={pp.cajas} lineas={pp.lineas} cuerpo={pp.cuerpo} onClose={pp.onClose} />} />
+          : <div className="tshell"><div className="tpanel"><EstadoVacio /></div></div>}
+        {barra}
+        {hojaCavasNodo}
       </div>
     );
   }

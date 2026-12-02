@@ -3,7 +3,7 @@
 // la ventana, el plan, los precios, el disponible y lo que ya eligió la persona. El servidor valida cada +1 / −1; acá sólo se muestra.
 // Mientras no haya productos visibles (o la cava no esté habilitada) la lectura viene "inactiva" y no se ve nada de esto.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { formatPesos, recargarMontos, type ComprasMes } from './montos';
+import { EVT_PLAN, formatPesos, recargarMontos, type ComprasMes } from './montos';
 import { WA } from './Colecciones';
 import { BarraAsignado, BotonEmpezar, pesosCentena, urlEmpezar } from './Compras';
 import './cava-club.css';
@@ -39,6 +39,8 @@ const urlPlan = (plan: Plan | null) => (plan ? urlGranReserva() : urlEmpezar());
 export function useCavaClub(cavaId: string | null) {
   const [r, setR] = useState<{ cava: string; l: LecturaClub } | null>(null);
   const [vuelta, setVuelta] = useState(0);
+  // con un cambio de plan (Tu plan), los precios se vuelven a pedir sin recargar la página
+  useEffect(() => { const f = () => setVuelta(v => v + 1); window.addEventListener(EVT_PLAN, f); return () => window.removeEventListener(EVT_PLAN, f); }, []);
   useEffect(() => {
     if (!cavaId) return;
     let vivo = true;

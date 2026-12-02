@@ -1,0 +1,57 @@
+/* Tu plan (#plan): banda clara de siempre, una columna. Las tarjetas son las de siempre (la clara, y la oscura con dorado de la invitación a
+   Gran Reserva de Valor, .vi-gr); lo nuevo es la grilla de opciones, con las medidas del prompt. */
+.club-root .tp-banda { flex: 1 0 auto; }
+.club-root .tp { max-width: 520px; }
+.club-root .tp-volver { display: block; }
+.club-root .tp-t { margin: 10px 0 14px; font-family: "Fraunces", serif; font-size: 24px; font-weight: 600; line-height: 1.2; color: var(--ink); }
+
+/* la tarjeta "HOY" */
+.tp-hoy { padding: 13px 14px; }
+.tp-rot { display: block; font-family: "Archivo", sans-serif; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #8C6A22; }
+.club-root .tp-hoy-t { margin: 4px 0 6px; font-family: "Fraunces", serif; font-size: 21px; font-weight: 600; line-height: 1.2; color: var(--ink); }
+.club-root .tp-det { margin: 2px 0 0; max-width: none; font-size: 12.5px; line-height: 1.4; color: #574B43; }
+.tp-pend { margin-top: 11px; padding-top: 10px; border-top: 1px solid var(--card-linea); }
+.club-root .tp-pend-t { margin: 3px 0 0; max-width: none; font-size: 15px; font-weight: 600; color: var(--ink); }
+
+/* las opciones: 3 columnas (6 en compu), 8 px entre botones */
+.club-root .tp-etq { margin: 20px 0 8px; max-width: none; font-size: 13.5px; font-weight: 700; line-height: 1.3; color: var(--ink); }
+.tp-ops { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.club-root .tp-op { height: 50px; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0 4px;
+  border: 1px solid var(--card-linea); border-radius: 8px; background: var(--crema); color: var(--ink); font-family: "Archivo", sans-serif; cursor: pointer; }
+.tp-op b { font-size: 14.5px; font-weight: 700; line-height: 1.15; white-space: nowrap; }
+.tp-op small { font-size: 10.5px; font-weight: 600; line-height: 1.2; color: #6a4a4f; white-space: nowrap; }
+.club-root .tp-op.on { background: #6B1E2E; border-color: #6B1E2E; color: #FFF8EC; }
+.tp-op.on small { color: rgba(255,248,236,.82); }
+.club-root .tp-op.ahora { opacity: .5; cursor: default; }
+.tp-otro { margin-top: 10px; display: grid; grid-template-columns: auto 104px minmax(0, 1fr); align-items: center; gap: 10px; }
+.tp-otro span { font-size: 13px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.tp-otro .ses-input { width: 100%; box-sizing: border-box; }
+.tp-otro-mal { font-style: normal; font-size: 12px; line-height: 1.3; color: #A8384F; }
+
+/* el plan que le queda */
+.club-root .tp-plan { margin-top: 14px; }
+.tp-plan-in { padding-bottom: 16px; }
+.tp-reserva { padding: 13px 14px; }
+.club-root .tp-reserva p { margin: 4px 0 0; max-width: none; font-size: 13.5px; color: #574B43; }
+
+/* botones */
+.club-root .tp-btn { width: 100%; height: 46px; margin-top: 14px; padding: 0 14px; border: 0; border-radius: 999px; background: #6B1E2E; color: #FFF8EC;
+  font: 600 15px "Archivo", sans-serif; white-space: nowrap; cursor: pointer; }
+.club-root .tp-btn:hover:not(:disabled) { background: #561624; }
+.club-root .tp-btn:disabled { background: #D6C9AE; color: #6E625A; cursor: default; }
+.club-root .tp-btn-claro { width: 100%; height: 46px; padding: 0 14px; border: 1px solid var(--card-linea); border-radius: 999px; background: var(--card-clara); color: var(--ink);
+  font: 600 15px "Archivo", sans-serif; white-space: nowrap; cursor: pointer; }
+.tp-conf p { margin: 8px 0 0; max-width: none; font-size: 13.5px; line-height: 1.45; color: #574B43; }
+.tp-conf p b { color: var(--ink); }
+.tp-conf-bot { margin-top: 4px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: end; }
+.club-root .tp-conf-bot .tp-btn { margin-top: 10px; }
+.tp-listo { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.club-root .tp-listo p { margin: 0; max-width: none; font-size: 14px; font-weight: 600; color: #2C4A3B; }
+
+.club-root .tp-nota { margin: 10px 0 0; max-width: none; text-align: center; font-size: 12px; line-height: 1.4; color: #6a4a4f; }
+.club-root .tp-escribinos { display: block; margin-top: 16px; font-size: 12.5px; font-weight: 600; color: #85631E; text-decoration: none; }
+
+@media (min-width: 900px) {
+  .club-root .tp { margin: 0 auto; }
+  .tp-ops { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}

@@ -185,6 +185,8 @@ export function useDinero(conBoton = false) {
 
 // Después de cargar un regalo o un aporte: los montos y el informe de Compras se vuelven a pedir (nada se ajusta a mano en pantalla).
 const EVT_MONTOS = 'edb-montos-recargar';
+// Tu plan: el plan cambió (al confirmar sube enseguida): la cava del club vuelve a pedir sus precios
+export const EVT_PLAN = 'edb-plan-cambio';
 export const recargarMontos = () => { window.dispatchEvent(new Event(EVT_MONTOS)); window.setTimeout(() => window.dispatchEvent(new Event(EVT_MONTOS)), 3000); };
 export function useMontos(): EstadoMontos {
   const s = useSesion();
