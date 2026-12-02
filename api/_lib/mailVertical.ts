@@ -1,7 +1,7 @@
 // El mail de colección vertical (el mismo vino en 3 o más añadas): todas las verticales pendientes de una cava en un solo mail.
 // Acá sólo se arma el texto y el HTML (sin red); el envío es mandarMailsConIds() de sesion.ts. Nunca lleva precios.
 // Usa el marco y el botón de los mails de la juntada; todo lo que viene de la base se escapa.
-import { C, SANS, SERIF, boton, esc, marco, type Mail } from './mailJuntada.js';
+import { C, SANS, SERIF, boton, esc, linkCava, marco, type Mail } from './mailJuntada.js';
 
 export interface VerticalMail {
   vino: string; bodega: string; region: string;
@@ -32,7 +32,7 @@ export function armarMailVertical(cava: string, lista: VerticalMail[], op: { app
   const previa = `${primera.vino} en ${primera.anios.length} añadas: ${enumerar(primera.anios.map(a => a.an))}${una ? '' : ` y ${lista.length - 1} más`}`;
   const guardada = una ? 'Ya está guardada en tu cava.' : 'Ya están guardadas en tu cava.';
   const textoBoton = una ? 'Verla en la app' : 'Verlas en la app';
-  const link = `${op.app}/club/cava#colecciones`;
+  const link = linkCava(op.app, cava, 'colecciones');
 
   const anio = (a: VerticalMail['anios'][number]) => `<span style="display:inline-block;vertical-align:top;margin:0 6px 6px 0;padding:7px 6px 6px;min-width:44px;border:1px solid ${C.linea};border-radius:8px;background:${C.crema};text-align:center"><span style="display:block;font-family:${SERIF};font-size:17px;line-height:1.2;font-weight:bold">${a.an}</span><span style="display:block;font-size:11px;line-height:1.3;font-weight:bold;color:${C.dorado}">${a.nueva ? 'nueva' : '&nbsp;'}</span></span>`;
   const caja = (v: VerticalMail, ultima: boolean) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 ${ultima ? 18 : 10}px;border:1px solid ${C.linea};border-radius:10px;background:#fbf6ea"><tr><td style="padding:14px 16px">

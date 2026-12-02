@@ -60,6 +60,12 @@ export function marco(cuerpo: string, previa: string) {
 <tr><td style="padding:22px;font-family:${SANS};font-size:15px;line-height:1.5;color:${C.tinta}">${cuerpo}</td></tr>
 </table></td></tr></table></body></html>`;
 }
+// El link de los mails de una cava (vino escaso y colección vertical): lleva el número de la cava ("Cava #005" → ?cava=005), así la app abre esa
+// y no la última que se miró. Sin número en el nombre, va sin el parámetro.
+export function linkCava(app: string, cava: string, seccion: string) {
+  const n = cava.match(/#\s*(\d+)/)?.[1];
+  return `${app}/club/cava${n ? `?cava=${n}` : ''}#${seccion}`;
+}
 export const boton = (href: string, texto: string, lleno: boolean) =>
   `<a href="${esc(href)}" style="display:block;padding:14px 10px;border-radius:10px;border:2px solid ${C.bordo};background:${lleno ? C.bordo : 'transparent'};color:${lleno ? '#ffffff' : C.bordo};font-family:${SANS};font-size:17px;font-weight:bold;text-align:center;text-decoration:none">${esc(texto)}</a>`;
 const marca = (txt: string, cambio: boolean) => (cambio ? `<span style="color:${C.bordo};font-weight:bold">${txt}</span>` : txt);

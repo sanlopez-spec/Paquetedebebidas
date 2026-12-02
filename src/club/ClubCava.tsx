@@ -6,7 +6,7 @@ import Consumos from './Consumos';
 import type { AccionesJuntada, ConsumosApi } from './Consumos';
 import { AvisoDeshacer, BotonesRespuesta, Galeria, HojaAbrir, HojaCargar, HojaArmar, HojaBorrar, HojaConfirmados, HojaDeshacer, HojaPuntaje, diaMes, diaSemana, paraPuntuar, programadaDe, useJuntadas } from './Juntadas';
 import type { ConsumoPriv, JuntadaPriv } from './Juntadas';
-import { BotonSesion, cavasPropias, esGrupal, nombreCava, useSesion } from './Sesion';
+import { BotonSesion, cavasPropias, cerrarLinkDelMail, esGrupal, linkDelMail, nombreCava, useSesion } from './Sesion';
 import { AvatarCava, HojaCavas } from './SelectorCava';
 import { MONTO_TAPADO, formatPesos, montoVisto, ponerDolar, recargarMontos, useDinero, useMontos } from './montos';
 import { LineaDolar } from './Dinero';
@@ -2519,6 +2519,8 @@ export default function ClubCava() {
   // (y con él, el modal).
   const isStandalone = location.pathname === '/club/cava';
   const rootRef = useRef<HTMLDivElement>(null);
+  // ?cava=005#… (los mails de una cava): la elige Sesion.tsx. Acá se respeta el # del link y, una vez resuelto, se saca el parámetro.
+  const delMail = useRef(isStandalone ? linkDelMail() : null);
   // ?ir=juntada: viene de la página del mail. Sin sesión se abre la entrada; al entrar (o al cargar la cava) queda en
   // Consumos, que abre en la programada. Se usa una sola vez y se saca de la URL.
   const irJuntada = useRef(new URLSearchParams(location.search).get('ir') === 'juntada');
@@ -2613,10 +2615,20 @@ export default function ClubCava() {
     const alCargar = cavaPrevia.current === null && cargandoSesion.current;
     cavaPrevia.current = cavaPedida;
     setApiData(null); setApiEstado('cargando'); setCepaSel(null);
-    if (!alCargar || irJuntada.current) goSection(irJuntada.current ? 'consumos' : '');
+    // si la cava la está eligiendo el link de un mail, el # no se toca
+    if (!delMail.current && (!alCargar || irJuntada.current)) goSection(irJuntada.current ? 'consumos' : '');
     irJuntada.current = false;
   }, [cavaPedida]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (ses.listo) cargandoSesion.current = false; }, [ses.listo]);
+  // va después del efecto de arriba (que así todavía ve el link): vuelve al # del mail y saca ?cava= sin recargar
+  useEffect(() => {
+    const l = delMail.current;
+    if (!l || !ses.linkListo) return;
+    delMail.current = null; cerrarLinkDelMail();
+    const u = new URL(window.location.href);
+    u.searchParams.delete('cava');
+    navigate(u.pathname + u.search + l.hash, { replace: true });
+  }, [ses.linkListo]);   // eslint-disable-line react-hooks/exhaustive-deps
   // con la sesión ya cargada, un # que la persona no puede ver va al Inicio: #admin sin ser Admin, #plan sin sesión
   useEffect(() => {
     if (!isStandalone || !ses.listo) return;
@@ -2862,7 +2874,7 @@ export default function ClubCava() {
         <SubtituloDemo />
         {/* a la derecha: el nombre del socio (menú con Salir) y, justo debajo y más chico, la cava (selector) */}
         <div className={'tab-der' + (ses.sesion ? ' tab-der-socio' : '')}>
-          <BotonSesion variante="oscuro" abrirAlCargar={irJuntada.current} />
+          <BotonSesion variante="oscuro" abrirAlCargar={irJuntada.current || !!delMail.current} />
           <SelectorCabecera onAbrir={r => { setAnclaCavas(r); setHojaCavas(true); }} />
         </div>
       </div>

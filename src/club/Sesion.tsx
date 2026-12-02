@@ -10,14 +10,30 @@ import './sesion.css';
 export interface CavaAcceso { id: string; nombre: string; tipo: string; miembros: number; propia: boolean; dueno: string; titulo: string; avatar: boolean; puedeAvatar: boolean; avatarV?: number }
 export const esGrupal = (c: Pick<CavaAcceso, 'tipo'> | null | undefined) => !!c && c.tipo.toLowerCase().includes('grup');
 export interface UsuarioSesion { nombre: string; email: string; admin: boolean }
-interface EstadoSesion { listo: boolean; sesion: boolean; usuario: UsuarioSesion | null; cavas: CavaAcceso[]; cavaId: string | null }
+interface EstadoSesion { listo: boolean; sesion: boolean; usuario: UsuarioSesion | null; cavas: CavaAcceso[]; cavaId: string | null; linkListo: boolean }
 
 // ── el estado compartido (el botón de la landing y el del tablero ven lo mismo) ──
-let estado: EstadoSesion = { listo: false, sesion: false, usuario: null, cavas: [], cavaId: null };
+let estado: EstadoSesion = { listo: false, sesion: false, usuario: null, cavas: [], cavaId: null, linkListo: false };
 const oyentes = new Set<() => void>();
 const poner = (p: Partial<EstadoSesion>) => { estado = { ...estado, ...p }; oyentes.forEach(f => f()); };
 const GUARDADA = 'edb_cava';
 const leerGuardada = () => { try { return localStorage.getItem(GUARDADA); } catch { return null; } };
+const guardar = (id: string) => { try { localStorage.setItem(GUARDADA, id); } catch { /* sin almacenamiento, no pasa nada */ } };
+
+// ── ?cava=005: el botón de los mails de una cava ──
+// Se lee una sola vez, al cargar la página, así no se pierde si antes de entrar se anda por la cava pública. Con sesión (ya abierta o recién
+// iniciada), si la persona entra a esa cava (la suya, o cualquiera si es Admin) queda elegida como en el selector; si no, se abre como siempre.
+// linkListo avisa que ya se resolvió: ahí la app vuelve al # del link y saca el parámetro de la URL.
+const numeroDe = (nombre: string) => { const m = nombre.match(/#\s*(\d+)/); return m ? Number(m[1]) : null; };
+function leerLink(): { numero: number; hash: string } | null {
+  if (typeof window === 'undefined' || window.location.pathname.replace(/\/$/, '') !== '/club/cava') return null;
+  const n = new URLSearchParams(window.location.search).get('cava') ?? '';
+  return /^\d{1,4}$/.test(n) ? { numero: Number(n), hash: window.location.hash } : null;
+}
+let link = leerLink();
+let porAbrir: number | null = link?.numero ?? null;
+export const linkDelMail = () => link;
+export const cerrarLinkDelMail = () => { link = null; };
 
 function aplicar(d: any) {
   if ((d?.sesion || d?.ok) && d.usuario) {
@@ -25,9 +41,22 @@ function aplicar(d: any) {
     const guardada = leerGuardada();
     // arranca en la última elegida si sigue siendo suya; si no, en la grupal; si no, en la primera
     const suyas = cavas.filter(c => c.propia);
-    const cavaId = suyas.find(c => c.id === guardada)?.id ?? suyas.find(esGrupal)?.id ?? suyas[0]?.id ?? cavas.find(c => c.nombre.includes('001'))?.id ?? cavas[0]?.id ?? null;
-    poner({ listo: true, sesion: true, usuario: d.usuario, cavas, cavaId });
-    if (d.usuario.admin) cargarOtras();
+    let cavaId = suyas.find(c => c.id === guardada)?.id ?? suyas.find(esGrupal)?.id ?? suyas[0]?.id ?? cavas.find(c => c.nombre.includes('001'))?.id ?? cavas[0]?.id ?? null;
+    // la cava del link del mail manda sobre la guardada
+    let linkListo = estado.linkListo;
+    if (porAbrir !== null) {
+      const delLink = suyas.find(c => numeroDe(c.nombre) === porAbrir);
+      if (delLink) { cavaId = delLink.id; guardar(delLink.id); }
+      if (delLink || !d.usuario.admin) { porAbrir = null; linkListo = true; }
+    }
+    poner({ listo: true, sesion: true, usuario: d.usuario, cavas, cavaId, linkListo });
+    if (d.usuario.admin) cargarOtras().then(() => {
+      // el Admin con el link de una cava ajena: recién con la lista de las demás se puede elegir (como en el selector, no se recuerda)
+      if (porAbrir === null) return;
+      const ajena = estado.cavas.find(c => numeroDe(c.nombre) === porAbrir);
+      porAbrir = null;
+      poner({ ...(ajena ? { cavaId: ajena.id } : {}), linkListo: true });
+    });
   } else {
     poner({ listo: true, sesion: false, usuario: null, cavas: [], cavaId: null });
   }
@@ -62,7 +91,7 @@ export function marcarAvatar(id: string) {
 export function elegirCava(id: string) {
   // una cava ajena (Admin) no se recuerda: al volver a entrar arranca en una propia
   const propia = estado.cavas.find(c => c.id === id)?.propia !== false;
-  try { if (propia) localStorage.setItem(GUARDADA, id); } catch { /* sin almacenamiento, no pasa nada */ }
+  if (propia) guardar(id);
   poner({ cavaId: id });
 }
 
@@ -161,7 +190,7 @@ function PanelEntrar({ onCerrar }: { onCerrar: () => void }) {
 export function BotonSesion({ variante = 'oscuro', abrirAlCargar = false }: { variante?: 'oscuro' | 'claro'; abrirAlCargar?: boolean }) {
   const s = useSesion();
   const [abierto, setAbierto] = useState(false);
-  // llega desde el mail de la juntada sin sesión: se abre la entrada de siempre (mail → código)
+  // llega desde un mail (juntada, vino escaso o colección vertical) sin sesión: se abre la entrada de siempre (mail → código)
   const yaAbrio = useRef(false);
   useEffect(() => {
     if (abrirAlCargar && s.listo && !s.sesion && !yaAbrio.current) { yaAbrio.current = true; setAbierto(true); }

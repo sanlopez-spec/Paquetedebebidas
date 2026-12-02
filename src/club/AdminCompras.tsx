@@ -287,7 +287,7 @@ function RenglonMail({ tipo, d, onDatos, para, titulo, nada, mandado }: {
   return (
     <div className="ac-esc" {...marca('', mandado ? 'mandado' : 'pendiente')}>
       {paso === 'confirmar'
-        ? <span>¿Mandar {tipo === 'vertical' && n === 1 ? 'al socio' : `a los ${n} socios`} de {para.cava}? <button type="button" className="ac-esc-l" {...marca('-si')} onClick={mandar}>Sí</button> · <button type="button" className="ac-esc-l" onClick={() => setPaso('')}>No</button></span>
+        ? <span>¿Mandar {n === 1 ? 'al socio' : `a los ${n} socios`} de {para.cava}? <button type="button" className="ac-esc-l" {...marca('-si')} onClick={mandar}>Sí</button> · <button type="button" className="ac-esc-l" onClick={() => setPaso('')}>No</button></span>
         : <span>{titulo}: {mandado ? `mandado el ${mandado}` : 'pendiente (sale solo a las 11)'}
           {' · '}<button type="button" className="ac-esc-l" {...marca('-prueba')} disabled={!!paso} onClick={prueba}>{paso === 'probando' ? 'Mandando…' : 'Mandarme una prueba'}</button>
           {!mandado && <>{' · '}<button type="button" className="ac-esc-l" {...marca('-mandar')} disabled={!!paso} onClick={() => setPaso('confirmar')}>{paso === 'mandando' ? 'Mandando…' : 'Mandar ahora'}</button></>}</span>}
