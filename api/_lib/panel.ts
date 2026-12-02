@@ -50,6 +50,7 @@ export interface SocioPanel {
 }
 export interface CavaPanel {
   id: string; numero: string; nombre: string; tipo: TipoCava; fundacion: string; plan: string | null;
+  precio: string | null;   // sin cuota con precio por otra cava (api/_lib/plan-regla.ts): ese plan ("Solo catálogo · precio …")
   cuotaUsd: number | null; cuotaSocioUsd: number; saldoInicial: number; saldoDesde: string; cuotasDesde: string;
   notas: string; grupoId: string | null; socios: SocioPanel[]; enGuarda: number;
   deuda: { n: number; ars: number; meses: number };
@@ -126,6 +127,7 @@ export async function cargarBase(): Promise<Base> {
   });
   const gruposDe = (persona: string) => new Set(memR.filter(m => (m.fields[FLD.mUsuario] ?? []).includes(persona)).flatMap(m => (m.fields[FLD.mGrupo] ?? []) as string[]));
   const planPanel = (cc: CuotaCava) => planDeCava(cc, cuotasCavas, gruposDe).plan;
+  const precioPanel = (cc: CuotaCava) => { const x = planDeCava(cc, cuotasCavas, gruposDe); return x.precioPor ? x.precio : null; };
 
   const cavas: CavaPanel[] = cavasR.map((c, iCava) => {
     const f = c.fields, numero = numeroDe(c);
@@ -187,7 +189,7 @@ export async function cargarBase(): Promise<Base> {
       : (usuarios.get(((f[FLD.cUsuario] ?? []) as string[])[0])?.nombre || numero);
     const deudores = socios.filter(s => !s.alDia);
     return {
-      id: c.id, numero, nombre, tipo, plan: planPanel(cuotasCavas[iCava]),
+      id: c.id, numero, nombre, tipo, plan: planPanel(cuotasCavas[iCava]), precio: precioPanel(cuotasCavas[iCava]),
       fundacion: String(f[P.cFundacion] ?? '').slice(0, 10) || (grupoId ? grupos.get(grupoId)?.fundacion ?? '' : '') || (cuotasDesde ? cuotasDesde + '-01' : ''),
       cuotaUsd, cuotaSocioUsd, saldoInicial: Number(f[FLD.cSaldoInicial]) || 0, saldoDesde, cuotasDesde, notas: String(f[P.cNotas] ?? ''),
       grupoId, socios, enGuarda: Math.round(filas.reduce((t, b) => t + b.enGuarda, 0)),

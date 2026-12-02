@@ -17,7 +17,7 @@ import './sommelier.css';   // la tarjeta de aviso de la app (.som-card), para "
 // ── tipos (lo que devuelve api/admin-cavas) ──
 type Tipo = 'grupal' | 'individual' | 'catalogo';
 interface Resumen {
-  id: string; numero: string; nombre: string; tipo: Tipo; fundacion: string; plan: string | null; cuotaUsd: number | null;
+  id: string; numero: string; nombre: string; tipo: Tipo; fundacion: string; plan: string | null; precio?: string | null; cuotaUsd: number | null;
   socios: number; sociosNombres: string[]; enGuarda: number; deuda: { n: number; ars: number; meses: number };
   mesActual: MesActual | null;
 }
@@ -243,7 +243,7 @@ function PantallaLista({ ir, lista, error, recargar }: { ir: (h: string) => void
                   <tr key={c.id} data-cava={c.id} onClick={() => ir(`admin/${c.id}`)}>
                     <td><a className="adm-cava-n" href={`#admin/${c.id}`} onClick={e => e.preventDefault()}><b>{c.numero} {c.nombre}</b></a><small>{subtitulo(c)}</small></td>
                     <td>{c.socios}</td>
-                    <td>{c.cuotaUsd == null ? <span className="adm-gris">Sin cuota</span> : <><span>{c.plan} · USD {puntos(c.cuotaUsd)}</span><small>{fmt(c.cuotaUsd)}</small></>}</td>
+                    <td>{c.cuotaUsd == null ? <span className="adm-gris" data-adm="plan-lista">{c.precio ? `Solo catálogo · precio ${c.precio}` : 'Sin cuota'}</span> : <><span>{c.plan} · USD {puntos(c.cuotaUsd)}</span><small>{fmt(c.cuotaUsd)}</small></>}</td>
                     <td className="adm-celda"><PagosCelda c={c} /></td>
                     <td className="adm-celda"><ComprasCelda c={c} /></td>
                     <td>{puntos(c.enGuarda)}</td>
@@ -257,7 +257,7 @@ function PantallaLista({ ir, lista, error, recargar }: { ir: (h: string) => void
             {filtradas.map(c => (
               <a key={c.id} className="adm-tarjeta" href={`#admin/${c.id}`} data-cava={c.id}>
                 <div className="adm-tarjeta-top"><b>{c.numero} {c.nombre}</b><span>›</span></div>
-                <small>{c.tipo === 'catalogo' ? 'Solo catálogo · sin cuota'
+                <small>{c.tipo === 'catalogo' ? (c.precio ? `Solo catálogo · precio ${c.precio}` : 'Solo catálogo · sin cuota')
                   : `${TIPO_TXT[c.tipo]}${c.tipo === 'grupal' ? ` · ${pl(c.socios, 'socio', 'socios')}` : ''} · ${c.plan} · USD ${puntos(c.cuotaUsd ?? 0)}`}</small>
                 <div className="adm-tres">
                   <div><em>Pagos</em>{c.cuotaUsd == null ? <b className="adm-gris">—</b>
@@ -472,7 +472,7 @@ function PantallaFicha({ id, recargarLista, volver }: { id: string; recargarList
       <div className="adm-ficha-top">
         <div>
           <h1>{c.numero} {c.nombre}</h1>
-          <p className="adm-sub-t">{[TIPO_TXT[c.tipo], grupal ? pl(c.socios.length, 'socio', 'socios') : null, c.plan, c.fundacion ? `desde ${mesAnio(c.fundacion.slice(0, 7))}` : null].filter(Boolean).join(' · ')}</p>
+          <p className="adm-sub-t">{[TIPO_TXT[c.tipo], grupal ? pl(c.socios.length, 'socio', 'socios') : null, c.plan ?? (c.precio ? `precio ${c.precio}` : null), c.fundacion ? `desde ${mesAnio(c.fundacion.slice(0, 7))}` : null].filter(Boolean).join(' · ')}</p>
         </div>
         <div className="adm-ficha-acc">
           <button type="button" className="adm-boton adm-boton-claro" data-adm="entrar" onClick={entrar}>Entrar a la cava ›</button>

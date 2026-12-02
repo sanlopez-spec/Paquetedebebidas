@@ -47,7 +47,8 @@ export function ventanaDe(a = ahoraAR()): Ventana {
 }
 
 // ── precios ──
-// Gran Reserva = Precio club. Reserva = Precio club + 10 % del sugerido, a la centena. Sin plan = el sugerido.
+// según el precio de la cava (api/_lib/plan-regla.ts): Gran Reserva = Precio club. Reserva = Precio club + 10 % del sugerido, a la centena.
+// Sin precio de plan = el sugerido.
 export function precioDe(plan: Plan | null, club: number, sugerido: number): number {
   if (!plan) return Math.round(sugerido);
   if (plan === 'Gran Reserva') return Math.round(club);
@@ -64,7 +65,10 @@ export interface MiaClub { id: string; producto: string; vino: string; anada: nu
 export type LecturaClub = { activa: false } | {
   activa: true; mes: string; mesSig: string; dia: number; hora: number; diaEscasos: string;
   abierta: boolean; asignar: boolean; comprar: boolean; exclusivos: boolean;
-  modo: 'cuota' | 'catalogo'; plan: Plan | null;
+  modo: 'cuota' | 'catalogo';
+  plan: Plan | null;       // el plan propio de la cava (null = sin plan)
+  precio: Plan | null;     // con qué plan compra (en una sin cuota, el mejor de sus otras cavas; null = el sugerido)
+  prioridad: boolean;      // las 48 h en los escasos: sólo con plan propio Gran Reserva
   cuentaMes: MesCompras | null; queda: number | null;   // pesos: lo que le queda de la cuota del mes (Para comprar − Comprado)
   productos: ProductoClub[]; mias: MiaClub[];
 };
@@ -97,14 +101,16 @@ async function contexto(u: Usuario, cavaId: string): Promise<Contexto | null> {
     (async () => { const d = await dolaresPorMes().catch(() => ({} as Record<string, number>)); const h = await getDolarDelMes().catch(() => null); if (h) d[h.mes] = h.valor; return d; })(),
   ]);
 
-  // el plan: el de esta cava, con la regla de toda la app (api/_lib/plan.ts, con la cuota para el plan: sube al confirmar un cambio). Sin plan =
-  // cava sin cuota (solo catálogo): paga el sugerido. La cuota de la cuenta es la de cada mes (api/_lib/cuota.ts).
+  // el plan, el precio y la prioridad de esta cava, con la regla de toda la app (api/_lib/plan-regla.ts, con la cuota para el plan: sube al
+  // confirmar un cambio). Una sin cuota compra al precio del mejor plan de sus otras cavas, sin la prioridad. La cuota de la cuenta es la de
+  // cada mes (api/_lib/cuota.ts).
   const cuotaRaw = Number(cf[FLD.cCuota]);
   const filaCuota = { id: cavaId, cuotaUsd: Number.isFinite(cuotaRaw) && cuotaRaw > 0 ? cuotaRaw : null };
   const cuotaDe = (mes: string) => cuotaUSDDelMes(filaCuota, mes, cambios);
   const cuota = cuotaONull(cuotaDe(ven.mes));
   const estaCava = cuotas.cavas.find(c => c.id === cavaId) ?? { id: cavaId, grupo: null, duenos: [u.id], miembros: 1, cuotaUsd: cuota };
-  const plan: Plan | null = planDeCava(estaCava, cuotas.cavas, cuotas.gruposDe).plan;
+  const pc = planDeCava(estaCava, cuotas.cavas, cuotas.gruposDe);
+  const plan: Plan | null = pc.plan, precioPlan: Plan | null = pc.precio, prioridad = pc.prioridad;
 
   // la cuenta del mes (la misma función de la tarjeta del mes): lo que le queda = Para comprar − Comprado
   const delaCava = botR.filter(b => ((b.fields[B.cava] ?? []) as string[]).includes(cavaId));
@@ -153,15 +159,15 @@ async function contexto(u: Usuario, cavaId: string): Promise<Contexto | null> {
   const productos: ProductoClub[] = visibles.map(r => {
     const f = r.fields;
     crudos.set(r.id, f);
-    const sugerido = Math.round(num(f[P.sugerido])), club = Math.round(num(f[P.club])), precio = precioDe(plan, club, sugerido);
+    const sugerido = Math.round(num(f[P.sugerido])), club = Math.round(num(f[P.club])), precio = precioDe(precioPlan, club, sugerido);
     const anada = num(f[P.anada]) || null, escaso = f[P.escaso] === true;
     const mias = filas.filter(x => x.producto === r.id);
     return {
       id: r.id, vino: String(f[P.vino] ?? '').trim() || String(f[P.producto] ?? '').trim(), anada, bodega: txt(f[P.bodega]), cepa: txt(f[P.cepa]),
       tipo: txt(f[P.tipo]), formato: txt(f[P.formato]), vivino: num(f[P.vivino]) || null, foto: /^https:\/\//.test(String(f[P.foto] ?? '')) ? String(f[P.foto]) : '',
-      sugerido, precio, precioGR: club, pct: plan ? pctDe(precio, sugerido) : 0,
+      sugerido, precio, precioGR: club, pct: precioPlan ? pctDe(precio, sugerido) : 0,
       disponible: Math.round(num(f[P.stock]) - (reservadas.get(r.id) ?? 0)),
-      nuevo: String(f[P.desde] ?? '').slice(0, 7) === ven.mes, escaso, bloqueado: escaso && ven.exclusivos && plan !== 'Gran Reserva',
+      nuevo: String(f[P.desde] ?? '').slice(0, 7) === ven.mes, escaso, bloqueado: escaso && ven.exclusivos && !prioridad,
       anios: anada ? anioHoy - anada : null,
       asignadas: mias.filter(x => x.tipo === 'asignada').reduce((s, x) => s + x.cantidad, 0),
       compradas: mias.filter(x => x.tipo === 'aparte').reduce((s, x) => s + x.cantidad, 0),
@@ -170,7 +176,7 @@ async function contexto(u: Usuario, cavaId: string): Promise<Contexto | null> {
   const lectura: LecturaClub & { activa: true } = {
     activa: true, mes: ven.mes, mesSig: ven.mesSig, dia: ven.dia, hora: ven.hora, diaEscasos: ven.diaEscasos,
     abierta: ven.abierta, asignar: ven.hasta10 && !!cuentaMes, comprar: ven.abierta, exclusivos: ven.abierta && ven.exclusivos,
-    modo: cuota ? 'cuota' : 'catalogo', plan, cuentaMes, queda, productos,
+    modo: cuota ? 'cuota' : 'catalogo', plan, precio: precioPlan, prioridad, cuentaMes, queda, productos,
     mias: filas.filter(x => x.cantidad > 0).map(x => ({ id: x.id, producto: x.producto, vino: x.vino, anada: x.anada, tipo: x.tipo, cantidad: x.cantidad, precio: x.precio })),
   };
   return { lectura, filas, crudos, cavaId };

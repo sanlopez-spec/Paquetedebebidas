@@ -26,6 +26,9 @@ export interface CavaPlan {
   cuotaMes: number;                                     // USD por mes este mes (0 = sin cuota)
   cuotaPlan: number;                                    // USD por mes para el plan (la del último cambio, aunque rija desde el mes siguiente)
   plan: Plan | null;                                    // null = sin plan
+  precio: Plan | null; prioridad: boolean;              // con qué plan compra en la cava del club y si tiene las 48 h en los escasos
+  precioPor: string | null;                             // sin cuota con precio por otra cava: el nombre de esa cava (como aparece acá)
+  otraPlan: Plan | null; otraNombre: string | null;     // individuales: la otra cava con el mejor plan (la que daría el precio sin compra mensual)
   editable: boolean; pausa: boolean;
   pendiente: { usd: number; desde: string; pedidoEl: string; plan: Plan | null; planAntes: Plan | null } | null;
   aporteOtras: number | null; umbral: number | null;    // individuales (api/_lib/plan.ts)
@@ -72,6 +75,9 @@ async function datos(u: Usuario): Promise<Datos> {
     return planDeCava(lista.find(c => c.id === id)!, lista, gruposDe).plan;
   };
 
+  // el nombre con el que cada cava aparece en Tu plan: el del grupo; "Tu cava personal" si es la única individual; si no, el de la cava
+  const nombreDe = (r: any) => { const g = grupoDe(r); return g ? (nombreGrupo.get(g) || numero(r)) : individuales === 1 ? 'Tu cava personal' : (String(r.fields[FLD.cNombre] ?? '').trim() || numero(r)); };
+  const nombrePorId = (id: string | null | undefined) => { const r = id ? suyas.find(x => x.id === id) : null; return r ? nombreDe(r) : null; };
   const cavas: CavaPlan[] = suyas.map(r => {
     const cc = cuotaDe(r.id), g = grupoDe(r), p = planDeCava(cc, cuotas, gruposDe);
     const pausa = !!r.fields[C_PAUSA];
@@ -84,11 +90,13 @@ async function datos(u: Usuario): Promise<Datos> {
     }
     return {
       id: r.id, numero: numero(r),
-      nombre: g ? (nombreGrupo.get(g) || numero(r)) : individuales === 1 ? 'Tu cava personal' : (String(r.fields[FLD.cNombre] ?? '').trim() || numero(r)),
+      nombre: nombreDe(r),
       tipo: g ? 'grupal' : 'individual',
       miembros: g ? cc.miembros : null, parte: g ? r2(aporteEnCava(cc)) : null,
       cuotaMes: cuotaUSDDelMes({ id: r.id, cuotaUsd: raw(r) }, mes, cambios), cuotaPlan: cc.cuotaUsd ?? 0,
-      plan: p.plan, editable: !g && !pausa && !pend, pausa,
+      plan: p.plan, precio: p.precio, prioridad: p.prioridad, precioPor: nombrePorId(p.precioPor),
+      otraPlan: p.mejorOtra?.plan ?? null, otraNombre: nombrePorId(p.mejorOtra?.id),
+      editable: !g && !pausa && !pend, pausa,
       pendiente: pend ? { usd: pend.usd, desde: pend.desde, pedidoEl: pend.pedidoEl, plan: p.plan, planAntes: sinCambio(r.id, pend) } : null,
       aporteOtras: g ? null : p.aporteOtras ?? 0, umbral: g ? null : p.umbral ?? USD_MIN, grupalUnica,
     };

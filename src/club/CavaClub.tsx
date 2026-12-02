@@ -18,7 +18,9 @@ export interface MiaClub { id: string; producto: string; vino: string; anada: nu
 export type LecturaClub = { activa: false } | {
   activa: true; mes: string; mesSig: string; dia: number; hora: number; diaEscasos: string;
   abierta: boolean; asignar: boolean; comprar: boolean; exclusivos: boolean;
-  modo: 'cuota' | 'catalogo'; plan: Plan | null; cuentaMes: ComprasMes | null; queda: number | null;
+  modo: 'cuota' | 'catalogo';
+  plan: Plan | null; precio: Plan | null; prioridad: boolean;   // plan propio · con qué plan compra (null = sugerido) · las 48 h en los escasos
+  cuentaMes: ComprasMes | null; queda: number | null;
   productos: ProductoClub[]; mias: MiaClub[];
 };
 export type ClubActiva = Extract<LecturaClub, { activa: true }>;
@@ -231,7 +233,7 @@ export function PantallaCavaClub({ l, accion, onVolver, panel, onPlan }: {
             <h4 className="ccl-esc-t">{p.vino}</h4>
             <p className="ccl-esc-s">{[p.bodega, p.anios != null ? `${p.anios} ${p.anios === 1 ? 'año' : 'años'}` : '', p.vivino ? `★ ${viv(p.vivino)}` : ''].filter(Boolean).join(' · ')}</p>
             <div className={'ccl-esc-precio' + (sinStock ? ' off' : '')}>
-              {l.plan && <s>{$(p.sugerido)}</s>}<b>{$(p.precio)}</b>{l.plan && p.pct > 0 && <span className="ccl-esc-pct">−{p.pct} %</span>}
+              {l.precio && <s>{$(p.sugerido)}</s>}<b>{$(p.precio)}</b>{l.precio && p.pct > 0 && <span className="ccl-esc-pct">−{p.pct} %</span>}
             </div>
             {sinStock
               ? <p className="ccl-esc-agot" data-ccl="agotado"><b>AGOTADO</b> El próximo sale el 1 de {sig} a las 20 h.</p>
@@ -265,9 +267,9 @@ export function PantallaCavaClub({ l, accion, onVolver, panel, onPlan }: {
           <h4 className="ccl-nom">{p.vino}</h4>
           <p className="ccl-bod">{[p.bodega, p.anada].filter(Boolean).join(' · ')}</p>
           <div className="ccl-pie">
-            <div className="ccl-sug">{l.plan ? <><s>{$(p.sugerido)}</s>{p.pct > 0 && <span className="ccl-pct">−{p.pct} %</span>}</> : <span className="ccl-sinplan">Sin plan</span>}</div>
+            <div className="ccl-sug">{l.precio ? <><s>{$(p.sugerido)}</s>{p.pct > 0 && <span className="ccl-pct">−{p.pct} %</span>}</> : <span className="ccl-sinplan">Sin plan</span>}</div>
             <div className="ccl-precio" data-ccl="precio">{$(p.precio)}</div>
-            {l.plan !== 'Gran Reserva' && p.precio > p.precioGR && (
+            {p.precio > p.precioGR && (
               <button type="button" className="ccl-gr" onClick={onPlan} data-ccl="menos-gr">Pagá {$(p.precio - p.precioGR)} menos con Gran Reserva ›</button>
             )}
             <div className="ccl-acc">{accionDe(p)}</div>
@@ -306,7 +308,9 @@ export function PantallaCavaClub({ l, accion, onVolver, panel, onPlan }: {
           {estado}
           {!conCuota && (
             <div className="vi-gr ccl-inv" data-ccl="invitacion">
-              <p><b>Con plan, <em>hasta 40 % menos</em>.</b><span>Y el club compra por vos.</span></p>
+              {l.precio === 'Gran Reserva'
+                ? <p><b>Con compra mensual, <em>prioridad en los escasos</em>.</b><span>Y el club compra por vos.</span></p>
+                : <p><b>Con plan, <em>hasta 40 % menos</em>.</b><span>Y el club compra por vos.</span></p>}
               <button type="button" className="vi-gr-btn ccl-inv-btn" data-cm="empezar" onClick={onPlan}><MessageCircle size={17} strokeWidth={2} aria-hidden="true" />Quiero empezar</button>
             </div>
           )}

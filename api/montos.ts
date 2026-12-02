@@ -107,7 +107,8 @@ export default async function handler(req: any, res: any) {
     // (la cuota de cada cava para el plan es la del último cambio, aunque rija desde el mes que viene: el plan sube al confirmar)
     const { cavas: cuotasCavas, gruposDe } = await leerCuotas(cambios);
     const estaCava = cuotasCavas.find(c => c.id === cavaId) ?? { id: cavaId, grupo: null, duenos: [], miembros: nSocios, cuotaUsd: cuota };
-    const planCava = planDeCava(estaCava, cuotasCavas, gruposDe).plan;
+    // Valor muestra el PRECIO de la cava ("Tu plan: hasta X %"): el plan propio o, en una sin cuota, el mejor de sus otras cavas
+    const planCava = planDeCava(estaCava, cuotasCavas, gruposDe).precio;
     // la tarjeta del mes: la cuenta corriente en pesos (presupuesto = la cuota por socio en pesos de ese mes × socios; ver calcularCompras)
     const compras = calcularCompras(filas, hoy, { cuota: Number.isFinite(cuota) ? cuota : null, saldoInicial: Number(cf[FLD.cSaldoInicial]) || 0, saldoDesde: String(cf[FLD.cSaldoDesde] ?? '').slice(0, 7), dolares, plan, socios: nSocios, conArranque: true });
     // cuotas de cada socio (en grupales los ven todos los miembros; en individuales, sólo la persona)

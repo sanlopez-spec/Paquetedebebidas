@@ -15,7 +15,8 @@ type Plan = 'Reserva' | 'Gran Reserva';
 export interface CavaPlan {
   id: string; numero: string; nombre: string; tipo: 'grupal' | 'individual';
   miembros: number | null; parte: number | null; cuotaMes: number; cuotaPlan: number;
-  plan: Plan | null; editable: boolean; pausa: boolean;
+  plan: Plan | null; precio: Plan | null; prioridad: boolean; precioPor: string | null; otraPlan: Plan | null; otraNombre: string | null;
+  editable: boolean; pausa: boolean;
   pendiente: { usd: number; desde: string; pedidoEl: string; plan: Plan | null; planAntes: Plan | null } | null;
   aporteOtras: number | null; umbral: number | null; grupalUnica: string | null;
 }
@@ -170,9 +171,11 @@ export function PantallaTuPlan({ l, error, pedir, onVolver, deClub, onVolverClub
     if (!vale || !planNuevo) return <p className="tp-mal" role="alert" data-tp="minimo">{n > USD_MAX && /^\d+$/.test(valor.trim()) ? `Hasta ${usdTxt(USD_MAX)}.` : `Desde ${usdTxt(min)}.`}</p>;
     let t: ReactNode;
     if (planNuevo === 'Gran Reserva') {
+      // si ya compraba a precio Gran Reserva por otra cava, lo nuevo es la prioridad
+      const fin = c.precio === 'Gran Reserva' ? ', con prioridad en los escasos.' : '.';
       if (c.plan === 'Gran Reserva') t = <>Sigue en <b>Gran Reserva</b>.</>;
-      else if (n < UMBRAL_GR) t = <>{c.grupalUnica ? `Sumando tu parte de ${c.grupalUnica}` : 'Sumando tus otras cavas'}, esta cava pasa a <b>Gran Reserva</b>.</>;
-      else t = <>Con {usdTxt(n)}, esta cava pasa a <b>Gran Reserva</b>.</>;
+      else if (n < UMBRAL_GR) t = <>{c.grupalUnica ? `Sumando tu parte de ${c.grupalUnica}` : 'Sumando tus otras cavas'}, esta cava pasa a <b>Gran Reserva</b>{fin}</>;
+      else t = <>Con {usdTxt(n)}, esta cava pasa a <b>Gran Reserva</b>{fin}</>;
     } else if (!c.plan) t = <>Con {usdTxt(n)}, esta cava pasa a <b>Reserva</b>. Desde {usdTxt(c.umbral ?? UMBRAL_GR)}, Gran Reserva.</>;
     else t = <>Sigue en <b>Reserva</b>. Desde {usdTxt(c.umbral ?? UMBRAL_GR)}, Gran Reserva.</>;
     return <p className="tp-linea" data-tp="linea"><Escudo c="tp-escudo" /><span>{t}</span></p>;
@@ -217,8 +220,11 @@ export function PantallaTuPlan({ l, error, pedir, onVolver, deClub, onVolverClub
     else if (p && !(c.cuotaMes > 0)) monto = <>Desde {sig} comprás <b>{usdTxt(p.usd)} de vino por mes</b> <span className="tp-gris">({pesos(p.usd)} al dólar de hoy)</span>.</>;
     else if (p) monto = <>Comprás <b>{usdTxt(c.cuotaMes)} de vino por mes</b>; desde {sig}, <b>{usdTxt(p.usd)}</b>.</>;
     else if (c.cuotaMes > 0) monto = <>Comprás <b>{usdTxt(c.cuotaMes)} de vino por mes</b> <span className="tp-gris">({pesos(c.cuotaMes)})</span>.</>;
+    else if (c.precio && c.precioPor) monto = <>Sin compra mensual.</>;
     else monto = <>Sin compra mensual: comprás al precio sugerido.</>;
-    const incluye = c.plan === 'Gran Reserva' ? 'Hasta 40 % de descuento y prioridad en los vinos escasos.' : c.plan === 'Reserva' ? 'Hasta 30 % de descuento.' : null;
+    // debajo, en gris: lo que incluye su plan; sin plan propio y con precio por otra cava, de dónde sale el precio
+    const incluye = c.plan === 'Gran Reserva' ? 'Hasta 40 % de descuento y prioridad en los vinos escasos.' : c.plan === 'Reserva' ? 'Hasta 30 % de descuento.'
+      : !p && c.precio && c.precioPor ? (c.precio === 'Gran Reserva' ? `Comprás a precio Gran Reserva por ${c.precioPor}, sin prioridad en los escasos.` : `Comprás a precio Reserva por ${c.precioPor}.`) : null;
     const link = (txt: string, clase: string, dato: string, alClick: () => void) =>
       <button type="button" className={'tp-link ' + clase} data-tp={dato} onClick={alClick}>{txt}</button>;
     const linkWa = (txt: string, clase: string, dato: string, m: string) =>
@@ -299,7 +305,9 @@ export function PantallaTuPlan({ l, error, pedir, onVolver, deClub, onVolverClub
               <li><span aria-hidden="true">−</span><span>Sin prioridad en los vinos escasos.</span></li>
             </ul>
           </> : <p>{x > USD_MIN ? `Podés bajar hasta USD 50 por mes y sigue en ${hc.plan ?? 'Reserva'}.` : 'Con USD 50 por mes, esta cava ya está en el mínimo.'}</p>}
-          <p>Sin compra mensual, pasa a solo catálogo: precio sugerido, sin descuento{gr ? ' ni prioridad en los escasos' : ''}.</p>
+          {hc.otraPlan && hc.otraNombre
+            ? <p data-tp="menos-final">Sin compra mensual, el club deja de comprar vino para esta cava. Sigue con <b>precio {hc.otraPlan} por {hc.otraNombre}</b>{hc.otraPlan === 'Gran Reserva' ? ', sin prioridad en los escasos' : ''}.</p>
+            : <p data-tp="menos-final">Sin compra mensual, el club deja de comprar vino para esta cava y pasa a <b>precio sugerido, sin descuento</b>{gr ? ' ni prioridad en los escasos' : ''}.</p>}
           <a className="tp-btn-claro tp-wa" data-tp="menos-wa" href={wa(MSJ.menos)} target="_blank" rel="noopener noreferrer">Escribinos por WhatsApp</a>
         </div>
       </Hoja>

@@ -24,7 +24,7 @@ const diaUno = (m: string) => `${m}-01`;
 
 function resumen(c: CavaPanel) {
   return {
-    id: c.id, numero: c.numero, nombre: c.nombre, tipo: c.tipo, fundacion: c.fundacion, plan: c.plan, cuotaUsd: c.cuotaUsd,
+    id: c.id, numero: c.numero, nombre: c.nombre, tipo: c.tipo, fundacion: c.fundacion, plan: c.plan, precio: c.precio, cuotaUsd: c.cuotaUsd,
     socios: c.socios.length, sociosNombres: c.socios.map(s => s.nombre), enGuarda: c.enGuarda,
     deuda: c.deuda, mesActual: c.mesActual,
   };
