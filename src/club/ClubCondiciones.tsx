@@ -87,7 +87,7 @@ export default function ClubCondiciones() {
           </table>
         </div>
         <LineaComercial texto="condiciones" />
-        <p>El monto lo elegís vos y el plan sale solo: desde USD 100 es Gran Reserva. En una cava grupal cuenta la suma de las cuotas de todos.</p>
+        <p data-cond="plan-regla">El monto lo elegís vos y el plan sale solo: desde USD 100 por mes es Gran Reserva. En una cava grupal cuenta lo que suman todos; en tu cava individual cuenta también tu parte de las cavas grupales en las que estés. Una cava sin compra mensual no tiene plan.</p>
 
         <h2>3. Cuota</h2>
         <p>La cuota se define en dólares y se paga del 1 al 10 de cada mes, en efectivo o por transferencia, en dólares o en pesos al dólar oficial del mes (Banco Nación, tipo vendedor). El primer día hábil de cada mes se fija el tipo de cambio que vale para todo ese mes. Así tu presupuesto de compra mantiene su valor y nunca hay que avisarte un aumento: el monto en pesos se mueve solo, junto con el dólar.</p>
@@ -129,7 +129,7 @@ export default function ClubCondiciones() {
         <p>Cualquier cambio se avisa por escrito con 30 días de anticipación.</p>
 
         <div className="cond-pie">
-          <p className="cond-act">Última actualización: noviembre 2026</p>
+          <p className="cond-act">Última actualización: diciembre 2026</p>
           <a className="btn btn-solid" href="https://wa.me/5491165803342" target="_blank" rel="noopener noreferrer">Quiero sumarme</a>
         </div>
       </main>

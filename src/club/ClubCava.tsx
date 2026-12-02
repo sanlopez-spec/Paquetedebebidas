@@ -3530,7 +3530,7 @@ export default function ClubCava() {
               {/* la cava del club: la entrada (antes de la tarjeta del mes); en solo catálogo reemplaza a la invitación, que pasa adentro */}
               {club.l && <EntradaCavaClub l={club.l} onEntrar={() => goSection('compras', 'club')} />}
               {/* solo catálogo: la invitación a que el club compre (y, abajo, la línea del dólar) */}
-              {ci && soloCatalogo && !club.l && <InvitacionClub dolar={mt?.dolar?.valor ?? null} />}
+              {ci && soloCatalogo && !club.l && <InvitacionClub dolar={mt?.dolar?.valor ?? null} onEmpezar={cavaAct && cavaAct.propia && !esGrupal(cavaAct) ? abrirPlan : undefined} />}
               {ci && soloCatalogo ? null : ci ? (
                 <>
                   {tieneCuota && ci.meses.length > 0 && <TarjetaMeses meses={ci.meses}

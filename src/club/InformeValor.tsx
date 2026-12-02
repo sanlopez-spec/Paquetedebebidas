@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { enMillones, useDinero, useMontos } from './montos';
 import type { InformeValor } from './montos';
 import { MessageCircle, PiggyBank } from 'lucide-react';
-import { irATuPlan, useSesion } from './Sesion';
+import { esGrupal, irATuPlan, useSesion } from './Sesion';
 import { WA, urlRelevamiento } from './Colecciones';
 import { urlEmpezar } from './Compras';
 import { MontoGrande, ValorHoy, cuentaDeValor } from './TarjetaValor';
@@ -156,7 +156,8 @@ function Crecieron({ inf }: { inf: InformeValor }) {
 // Una cava sin compras del club: en lugar del informe (que daría todo en $0), una sola tarjeta clara, la de "¿Cuánto vale tu cava hoy?".
 // Con cuota, lo que va a pasar con la primera compra y el plan; sin cuota, la invitación a que el club compre. Con 20 botellas de afuera
 // o más, al pie, el relevamiento.
-function SinCompras({ inf, conCuota, mes, afuera }: { inf: InformeValor; conCuota: boolean; mes: string; afuera: number }) {
+// personal: cava personal propia; "Quiero empezar" abre Tu plan (#plan) con esa cava; si no, el WhatsApp de siempre
+function SinCompras({ inf, conCuota, mes, afuera, personal }: { inf: InformeValor; conCuota: boolean; mes: string; afuera: number; personal: boolean }) {
   const plan = inf.plan ?? null;
   const tope = plan ? inf.topePlan ?? TOPES[plan] : 0;
   return (
@@ -167,7 +168,9 @@ function SinCompras({ inf, conCuota, mes, afuera }: { inf: InformeValor; conCuot
         : 'Las botellas que cargás vos no tienen precio. Lo que compra el club, sí: acá vas a ver lo que costó, lo que ahorraste y lo que suma la guarda.'}</p>
       {conCuota
         ? (plan && <p className="tv-afuera vi-sin-plan" data-vi="plan">Tu plan {plan}: hasta {tope} % de descuento sobre el precio de bodega.</p>)
-        : <a className="col-rel-btn" data-cm="empezar" href={urlEmpezar()} target="_blank" rel="noopener noreferrer">Quiero empezar</a>}
+        : personal
+          ? <button type="button" className="col-rel-btn tp-entrada-sin" data-cm="empezar" onClick={irATuPlan}>Quiero empezar</button>
+          : <a className="col-rel-btn" data-cm="empezar" href={urlEmpezar()} target="_blank" rel="noopener noreferrer">Quiero empezar</a>}
       {afuera >= 20 && (
         <p className="tv-afuera vi-sin-afuera" data-vi="afuera">
           Tus {fmtN(afuera)} botellas de afuera no tienen precio cargado · <a href={urlRelevamiento(afuera)} target="_blank" rel="noopener noreferrer">Pedir relevamiento</a>
@@ -195,7 +198,8 @@ export default function PantallaValor({ afuera, comprasClub = 1, mesesCompras = 
   // los bloques que corresponden (con sus mínimos), en orden; las bandas alternan desde la primera
   const bloques: ReactNode[] = [];
   const sinCompras = !!datos && !!inf && comprasClub === 0;
-  if (sinCompras) bloques.push(<SinCompras key="s" inf={inf!} conCuota={inf!.presupuestoMes != null} mes={mes} afuera={afueraTodas} />);
+  if (sinCompras) bloques.push(<SinCompras key="s" inf={inf!} conCuota={inf!.presupuestoMes != null} mes={mes} afuera={afueraTodas}
+    personal={!!ses.cavas.find(c => c.id === ses.cavaId && c.propia && !esGrupal(c))} />);
   else if (datos && inf && comprasClub !== null) {
     // con compras en un solo mes, el gráfico sería una línea plana: aparece desde el segundo mes con compras
     bloques.push(<ValorHoy key="h" afuera={afuera} grupal={grupal && datos.cava.miembros > 1} sinGrafico={mesesCompras < 2}

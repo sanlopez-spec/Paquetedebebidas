@@ -252,14 +252,20 @@ export function RegalosYAportes({ items, onCargar }: { items: ComprasInforme['re
 // Reserva de Valor (.vi-gr). "desde" = USD 50 al dólar del mes, a la centena. Sin ×. "Quiero empezar" también va en Valor.
 export const MENSAJE_EMPEZAR = 'Hola Santiago, quiero que el club compre vinos para mi cava.';
 export const urlEmpezar = () => `https://wa.me/${WA}?text=${encodeURIComponent(MENSAJE_EMPEZAR)}`;
-export function BotonEmpezar() {
+// onEmpezar: en una cava personal propia abre Tu plan (#plan) con esa cava, para empezar solo; si no, el WhatsApp de siempre
+export function BotonEmpezar({ onEmpezar }: { onEmpezar?: () => void }) {
+  if (onEmpezar) return (
+    <button type="button" className="vi-gr-btn tp-entrada" data-cm="empezar" onClick={onEmpezar}>
+      <MessageCircle size={17} strokeWidth={2} aria-hidden="true" />Quiero empezar
+    </button>
+  );
   return (
     <a className="vi-gr-btn" data-cm="empezar" href={urlEmpezar()} target="_blank" rel="noopener noreferrer">
       <MessageCircle size={17} strokeWidth={2} aria-hidden="true" />Quiero empezar
     </a>
   );
 }
-export function InvitacionClub({ dolar }: { dolar: number | null }) {
+export function InvitacionClub({ dolar, onEmpezar }: { dolar: number | null; onEmpezar?: () => void }) {
   const desde = dolar ? formatPesos(Math.round((50 * dolar) / 100) * 100) : 'USD 50';
   return (
     <div className="vi-gr" data-cm="invitacion">
@@ -274,7 +280,7 @@ export function InvitacionClub({ dolar }: { dolar: number | null }) {
         </div>
       </div>
       <div className="vi-gr-acc">
-        <BotonEmpezar />
+        <BotonEmpezar onEmpezar={onEmpezar} />
         <p className="vi-gr-letra">Vos elegís cuánto poner por mes.</p>
       </div>
     </div>
