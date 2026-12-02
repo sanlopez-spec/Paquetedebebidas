@@ -222,8 +222,8 @@ export function PantallaTuPlan({ l, error, pedir, onVolver, deClub, onVolverClub
     else if (p && !(c.cuotaMes > 0)) monto = <>Desde {sig} comprás <b>{usdTxt(p.usd)} de vino por mes</b> <span className="tp-gris">({pesos(p.usd)} al dólar de hoy)</span>.</>;
     else if (p) monto = <>Comprás <b>{usdTxt(c.cuotaMes)} de vino por mes</b>; desde {sig}, <b>{usdTxt(p.usd)}</b>.</>;
     else if (c.cuotaMes > 0) monto = <>Comprás <b>{usdTxt(c.cuotaMes)} de vino por mes</b> <span className="tp-gris">({pesos(c.cuotaMes)})</span>.</>;
-    else if (c.precio && c.precioPor) monto = <>Sin compra mensual.</>;
-    else monto = <>Sin compra mensual: comprás al precio sugerido.</>;
+    else if (c.precio && c.precioPor) monto = <>Sin presupuesto mensual asignado.</>;
+    else monto = <>Sin presupuesto mensual asignado: comprás al precio sugerido.</>;
     // debajo, en gris: lo que incluye su plan; sin plan propio y con precio por otra cava, de dónde sale el precio
     const incluye = c.plan === 'Gran Reserva' ? 'Hasta 40 % de descuento y prioridad en los vinos escasos.' : c.plan === 'Reserva' ? 'Hasta 30 % de descuento.'
       : !p && c.precio && c.precioPor ? (c.precio === 'Gran Reserva' ? `Comprás a precio Gran Reserva por ${c.precioPor}, sin prioridad en los escasos.` : `Comprás a precio Reserva por ${c.precioPor}.`) : null;
