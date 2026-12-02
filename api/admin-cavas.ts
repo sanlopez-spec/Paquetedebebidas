@@ -1,12 +1,14 @@
 // Panel Admin del Club EDB: una sola función para todo lo del panel (Vercel Hobby tiene tope de funciones).
 // Sin ?action= devuelve, como siempre, la lista de "Otras cavas" (cavas que no son del Admin) y nada más.
 // ?action=escasos: el mail de vino súper escaso (api/_lib/escasos.ts). Lo acepta el cron diario de Vercel (GET con el user-agent vercel-cron, o
-// con CRON_SECRET si está cargado) o una sesión de Admin (POST { cava, prueba? }); si no, 401.
+// con CRON_SECRET si está cargado) o una sesión de Admin (POST { cava, prueba?, tipo? }); si no, 401. La misma corrida del cron manda después
+// el mail de colección vertical (api/_lib/verticales.ts); el Admin lo pide con tipo=vertical.
 // Con ?action= (GET: list, detail, usuarios, comprasMes, vinos, cambiosCuota · POST: cambioCuotaVisto, cambioCuotaCancelar, updateCava, updateUsuario, addSocio, upsertGuarda, createPago, createCava, updateLinea, addLinea, deleteLinea):
 // cada acción valida la sesión y la casilla Admin; si no es Admin responde 403 y no lee ni escribe nada.
 // El token de escritura de Airtable sólo vive acá (servidor). api/cava.ts (público) no se toca.
 import { FLD, TBL, cavasDe, leerJson, sesionDe, type Usuario } from './_lib/sesion.js';
 import { mandarEscasos } from './_lib/escasos.js';
+import { mandarVerticales } from './_lib/verticales.js';
 import { estadoDominio, estadoMail } from './_lib/resendEstado.js';
 import { catalogo, updateVino } from './_lib/catalogo-admin.js';
 import { Mal, addLinea, comprasMes, deleteLinea, updateLinea, vinos } from './_lib/compras-admin.js';
@@ -270,17 +272,26 @@ export default async function handler(req: any, res: any) {
   res.setHeader('Cache-Control', 'private, no-store');
   if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ error: 'Método no permitido' });
   try {
-    // el mail de vino súper escaso: el cron diario (todas las cavas) o el Admin (una cava: "Mandar ahora" o la prueba)
+    // el mail de vino súper escaso y el de colección vertical: el cron diario (todas las cavas, los dos) o el Admin (una cava: "Mandar ahora"
+    // o la prueba de uno de los dos)
     if (String(req.query?.action ?? '') === 'escasos') {
       const ua = String(req.headers?.['user-agent'] ?? '');
       const secreto = process.env.CRON_SECRET;
       const esCron = req.method === 'GET' && (secreto ? req.headers?.authorization === `Bearer ${secreto}` : /vercel-cron/i.test(ua));
-      if (esCron) return res.status(200).json(await mandarEscasos({}));
+      if (esCron) {
+        // primero los escasos y después las verticales; si uno de los dos falla, el otro sale igual (y la corrida queda en error)
+        const falla = (que: string) => (e: unknown) => { console.error(`[cron] ${que}`, String(e).slice(0, 300)); return { hoy: hoyAR(), cavas: [], error: `No se pudo procesar: ${que}.` }; };
+        const escasos = await mandarEscasos({}).catch(falla('escasos'));
+        const verticales = await mandarVerticales({}).catch(falla('verticales'));
+        const error = [escasos, verticales].map(r => (r as { error?: string }).error).filter(Boolean).join(' ');
+        return res.status(error ? 500 : 200).json({ ...escasos, verticales: verticales.cavas, ...(error ? { error } : {}) });
+      }
       const ue = await sesionDe(req);
       if (!ue || !ue.admin || req.method !== 'POST') return res.status(401).json({ error: 'Sólo el cron o el Admin.' });
       const d = await leerJson(req);
       const cava = rec(d.cava, 'la cava');
-      return res.status(200).json(await mandarEscasos({ cava, prueba: !!d.prueba, admin: { email: ue.email, nombre: ue.nombre } }));
+      const mandar = String(d.tipo ?? req.query?.tipo ?? '') === 'vertical' ? mandarVerticales : mandarEscasos;
+      return res.status(200).json(await mandar({ cava, prueba: !!d.prueba, admin: { email: ue.email, nombre: ue.nombre } }));
     }
     const u = await sesionDe(req);
     if (!u) return res.status(401).json({ error: 'Entrá con tu mail.' });

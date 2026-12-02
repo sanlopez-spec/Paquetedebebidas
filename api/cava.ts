@@ -1,4 +1,6 @@
 import { hoyAR } from './_lib/hoy.js';
+// la regla de las colecciones (mínimo de etiquetas y "sin formato") vive en _lib: la usa también el mail de colección vertical
+import { MIN_COLECCION, claveVertical, sinFormato } from './_lib/colecciones.js';
 const BASE_ID  = 'appag1VLp4aN3tD3v';
 const CAVA_001 = 'rec7kgfT9LXzYPy6a';
 const TBL_BOT  = 'tblZIXNa2Ck3DNCwS';
@@ -84,10 +86,6 @@ const F = {
 // Cómo entró la botella. "Compra club" es lo que compró el club; el resto
 // (Regalo, Aporte socio, Aporte invitado, Fuera del club) va aparte.
 const ORIGEN_CLUB = 'Compra club';
-
-// Una colección necesita al menos esta cantidad de etiquetas: añadas distintas (vertical) o vinos distintos (horizontal).
-// Es el único lugar donde vive la regla: Añadas, Cepas y estilos y la tarjeta del Inicio leen lo que sale de acá.
-const MIN_COLECCION = 3;
 
 // Nombre corto de cada vino de una horizontal: se sacan las palabras iniciales y las finales que son iguales en
 // TODOS los nombres, y a cada uno le queda al menos una palabra.
@@ -939,13 +937,12 @@ export async function servir(req: any, res: any, forzada: CavaForzada | null) {
     // 7c2b. Colecciones ─────────────────────────────────────────────
     // Sólo botellas en guarda; el Magnum y el 750 del mismo vino cuentan como un vino.
     // Vertical: mismo vino en 2 o más añadas. Horizontal: misma línea y añada, 2 o más vinos.
-    const sinFormato = (v: string) => v.replace(/\s+(doble magnum|magnum|jeroboam|salmanazar)$/i, '').trim();
     const verMap = new Map<string, { vino: string; bodega: string; cepa: string; color: string; porAnio: Map<number, { n: number; mejor: string; mejorQty: number }> }>();
     const horMap = new Map<string, { linea: string; an: number; bodega: string; vinos: Map<string, { nombre: string; cepa: string; color: string; guarda: number; n: number; mejor: string; mejorQty: number }> }>();
     for (const w of winesDatos) {
       if (!w.an) continue;
       const nombre = sinFormato(w.vino);
-      const vk = nombre.toLowerCase();
+      const vk = claveVertical(w.vino);
       const cepaV = cepasAgg.get(norm(filaDeCepa(w.cepa, w.tipo)));
       const ve = verMap.get(vk) ?? { vino: nombre, bodega: w.bod, cepa: cepaV?.etiqueta ?? (str1(w.cepa) || 'Sin cepa'), color: cepaV?.color ?? CEPA_SIN_FICHA, porAnio: new Map() };
       verMap.set(vk, ve);

@@ -6,11 +6,11 @@ import { formatPesos } from './montos';
 import { Campo, Guardar, Hoja, useEnvio } from './Admin';
 import './admin-compras.css';
 
-interface Linea { id: string; vino: string; anada: number | null; bodega: string; cepa: string; cantidad: number; abiertas: number; costoArs: number; sugeridoArs: number; vivino?: number | null; mailEscaso?: string | null }
+interface Linea { id: string; vino: string; anada: number | null; bodega: string; cepa: string; cantidad: number; abiertas: number; costoArs: number; sugeridoArs: number; vivino?: number | null; mailEscaso?: string | null; vertical?: { estado: 'pendiente' | 'mandado'; fecha?: string } | null }
 interface Opciones { cepa: string[]; region: string[]; provincia: string[]; tipo: string[]; formato: string[] }
 export interface Presupuesto { mes: string; botellas: number; cuota: number; asignado: number; saldoAnterior: number | null; disponible: number; queda: number; arrastre: boolean; dolar: number | null }
 export interface Datos { cava: string; mes: string; meses: { mes: string; botellas: number }[]; dolar: number | null; lineas: Linea[]; presupuesto: Presupuesto | null; opciones: Opciones;
-  saldoDesde?: string; mesHoy?: string; mesHoyAR?: string; escaso?: { socios: number; cava: string } | null }
+  saldoDesde?: string; mesHoy?: string; mesHoyAR?: string; escaso?: { socios: number; cava: string } | null; vertical?: { socios: number; cava: string } | null }
 interface VinoRef { ref: string; vino: string; bodega: string; cepa: string; region: string; vivinos?: Record<string, number> }
 // el Vivino que se copia: el de la misma añada; si no está, el de la añada más nueva que tenga; si no hay, vacío (como addLinea)
 const vivinoSugerido = (viv: Record<string, number> | undefined, anada: string) => {
@@ -165,7 +165,7 @@ export default function AdminCompras({ cavaId, datos: d, onDatos }: { cavaId: st
           <tbody>
             {ls.map(l => (
               <tr key={l.id} className={alerta(l) ? 'alerta' : ''} data-linea={l.id}>
-                <td className="v"><span className="ac-fijo">{l.vino}</span><RenglonEscaso l={l} d={d} onDatos={setD} /><MsgErr l={l} /></td>
+                <td className="v"><span className="ac-fijo">{l.vino}</span><RenglonEscaso l={l} d={d} onDatos={setD} /><RenglonVertical l={l} d={d} onDatos={setD} /><MsgErr l={l} /></td>
                 <td className="a"><span className="ac-fijo">{l.anada ?? ''}</span></td>
                 <td className="n c1">{celdas(l).cant}</td>
                 <td className="n c2">{celdas(l).costo}</td>
@@ -187,6 +187,7 @@ export default function AdminCompras({ cavaId, datos: d, onDatos }: { cavaId: st
             <div key={l.id} className={'ac-lin' + (alerta(l) ? ' alerta' : '')} data-linea={l.id}>
               <div className="r1"><b>{l.vino}{l.anada ? ` · ${l.anada}` : ''}</b><Estado l={l} /><Tacho l={l} /></div>
               <RenglonEscaso l={l} d={d} onDatos={setD} />
+              <RenglonVertical l={l} d={d} onDatos={setD} />
               <div className="ac-grid">
                 <label><span>Cant.</span>{celdas(l).cant}</label>
                 <label><span>Costo c/u</span>{celdas(l).costo}</label>
@@ -219,13 +220,32 @@ export default function AdminCompras({ cavaId, datos: d, onDatos }: { cavaId: st
   );
 }
 
-// ── el mail de vino súper escaso (4,7 o más en Vivino), debajo del nombre del vino: si ya salió o si está pendiente, con la prueba y
-// "Mandar ahora" (que pide confirmar en la misma fila). Sólo para los vinos dentro de la ventana del mail (el mes en curso o el anterior).
+// ── los mails automáticos (vino súper escaso, 4,7 o más en Vivino, y colección vertical), debajo del nombre del vino: si ya salió o si está
+// pendiente, con la prueba y "Mandar ahora" (que pide confirmar en la misma fila). Sólo para los vinos dentro de la ventana del mail (el mes en
+// curso o el anterior). Si el vino es las dos cosas, van los dos renglones.
 const VIVINO_ESCASO = 4.7;
 interface ResultadoEscaso { vinos: number; mails: number; error?: string; ids?: string[]; para?: string[] }
 interface EstadoResend { mail: { estado: string | null; evento: string | null; error?: string } | null; dominio: { dominio: string; verificado: boolean | null; pendientes: string[]; error?: string } | null }
 const mesAnt = (ym: string) => { const [y, m] = ym.split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; };
-function RenglonEscaso({ l, d, onDatos }: { l: Linea; d: Datos; onDatos: (d: Datos) => void }) {
+type PropsRenglon = { l: Linea; d: Datos; onDatos: (d: Datos) => void };
+function RenglonEscaso({ l, d, onDatos }: PropsRenglon) {
+  const hoy = d.mesHoyAR ?? '';
+  if (!d.escaso || !hoy || !(l.vivino != null && l.vivino >= VIVINO_ESCASO - 1e-9) || (d.mes !== hoy && d.mes !== mesAnt(hoy))) return null;
+  const f = l.mailEscaso;
+  return <RenglonMail tipo="escaso" d={d} onDatos={onDatos} para={d.escaso} titulo="Mail a los socios" nada="No hay vinos de 4,7 para mandar en esta cava."
+    mandado={f ? `${f.slice(8, 10)}/${f.slice(5, 7)}` : ''} />;
+}
+function RenglonVertical({ l, d, onDatos }: PropsRenglon) {
+  const v = l.vertical;
+  if (!v || !d.vertical) return null;
+  const f = v.estado === 'mandado' ? v.fecha ?? '' : '';
+  return <RenglonMail tipo="vertical" d={d} onDatos={onDatos} para={d.vertical} titulo="Mail de colección vertical" nada="No hay colecciones verticales para mandar en esta cava."
+    mandado={f ? `${Number(f.slice(8, 10))}/${Number(f.slice(5, 7))}` : ''} />;
+}
+function RenglonMail({ tipo, d, onDatos, para, titulo, nada, mandado }: {
+  tipo: 'escaso' | 'vertical'; d: Datos; onDatos: (d: Datos) => void; para: { socios: number; cava: string }; titulo: string; nada: string;
+  mandado: string;   // la fecha como se lee; vacío = pendiente
+}) {
   const [paso, setPaso] = useState<'' | 'confirmar' | 'mandando' | 'probando'>('');
   const [msg, setMsg] = useState<{ t: string; mal: boolean } | null>(null);
   // la prueba: el id que le dio Resend y lo que se sabe de ese mail y del dominio (se pregunta a los 10 s; tocar el estado vuelve a preguntar)
@@ -237,15 +257,15 @@ function RenglonEscaso({ l, d, onDatos }: { l: Linea; d: Datos; onDatos: (d: Dat
     const t = setTimeout(() => consultar(mailId), 10000);
     return () => clearTimeout(t);
   }, [mailId]);
-  const hoy = d.mesHoyAR ?? '';
-  if (!d.escaso || !hoy || !(l.vivino != null && l.vivino >= VIVINO_ESCASO - 1e-9) || (d.mes !== hoy && d.mes !== mesAnt(hoy))) return null;
-  const n = d.escaso.socios;
+  const n = para.socios;
+  const marca = (k: string, v: string | boolean = true) => ({ [`data-${tipo}${k}`]: v });
+  const pedido = (extra: object = {}) => pedirC<{ cavas: ResultadoEscaso[] }>('escasos', { cava: d.cava, ...(tipo === 'vertical' ? { tipo } : {}), ...extra });
   // lo que pasó de verdad, según lo que devolvió la acción (nunca un "listo" si Resend dio error o si no había nada para mandar)
   const prueba = async () => {
     setPaso('probando'); setMsg(null); setMailId(null); setEstado(null);
     try {
-      const c = (await pedirC<{ cavas: ResultadoEscaso[] }>('escasos', { cava: d.cava, prueba: 1 })).cavas[0];
-      if (!c || !c.vinos) setMsg({ t: 'No hay vinos de 4,7 para mandar en esta cava.', mal: true });
+      const c = (await pedido({ prueba: 1 })).cavas[0];
+      if (!c || !c.vinos) setMsg({ t: nada, mal: true });
       else if (c.error) setMsg({ t: c.error, mal: true });
       else if (!c.mails) setMsg({ t: 'No se mandó: tu usuario no tiene mail.', mal: true });
       else { setMsg({ t: `Prueba aceptada por el servidor de mails para ${(c.para ?? []).join(', ')}.`, mal: false }); if (c.ids?.[0]) setMailId(c.ids[0]); }
@@ -253,10 +273,10 @@ function RenglonEscaso({ l, d, onDatos }: { l: Linea; d: Datos; onDatos: (d: Dat
     setPaso('');
   };
   const mandar = async () => {
-    setPaso('mandando'); setMsg('');
+    setPaso('mandando'); setMsg(null);
     try {
-      const c = (await pedirC<{ cavas: ResultadoEscaso[] }>('escasos', { cava: d.cava })).cavas[0];
-      if (!c || !c.vinos) setMsg({ t: 'No hay vinos de 4,7 para mandar en esta cava.', mal: true });
+      const c = (await pedido()).cavas[0];
+      if (!c || !c.vinos) setMsg({ t: nada, mal: true });
       else if (c.error) setMsg({ t: c.error, mal: true });
       else if (!c.mails) setMsg({ t: 'No se mandó: ningún socio de la cava tiene mail.', mal: true });
       else setMsg({ t: `Mandado a ${c.mails} ${c.mails === 1 ? 'socio' : 'socios'}.`, mal: false });
@@ -264,19 +284,18 @@ function RenglonEscaso({ l, d, onDatos }: { l: Linea; d: Datos; onDatos: (d: Dat
     } catch (e) { setMsg({ t: e instanceof Error ? e.message : 'No se pudo mandar.', mal: true }); }
     setPaso('');
   };
-  const fecha = l.mailEscaso ? `${l.mailEscaso.slice(8, 10)}/${l.mailEscaso.slice(5, 7)}` : '';
   return (
-    <div className="ac-esc" data-escaso={l.mailEscaso ? 'mandado' : 'pendiente'}>
+    <div className="ac-esc" {...marca('', mandado ? 'mandado' : 'pendiente')}>
       {paso === 'confirmar'
-        ? <span>¿Mandar a los {n} socios de {d.escaso.cava}? <button type="button" className="ac-esc-l" data-escaso-si onClick={mandar}>Sí</button> · <button type="button" className="ac-esc-l" onClick={() => setPaso('')}>No</button></span>
-        : <span>Mail a los socios: {l.mailEscaso ? `mandado el ${fecha}` : 'pendiente (sale solo a las 11)'}
-          {' · '}<button type="button" className="ac-esc-l" data-escaso-prueba disabled={!!paso} onClick={prueba}>{paso === 'probando' ? 'Mandando…' : 'Mandarme una prueba'}</button>
-          {!l.mailEscaso && <>{' · '}<button type="button" className="ac-esc-l" data-escaso-mandar disabled={!!paso} onClick={() => setPaso('confirmar')}>{paso === 'mandando' ? 'Mandando…' : 'Mandar ahora'}</button></>}</span>}
-      {msg && <span className={'ac-esc-msg' + (msg.mal ? ' mal' : '')} role="status" data-escaso-msg> {msg.t}</span>}
-      {mailId && <div className="ac-esc-estado" data-escaso-estado>
+        ? <span>¿Mandar {tipo === 'vertical' && n === 1 ? 'al socio' : `a los ${n} socios`} de {para.cava}? <button type="button" className="ac-esc-l" {...marca('-si')} onClick={mandar}>Sí</button> · <button type="button" className="ac-esc-l" onClick={() => setPaso('')}>No</button></span>
+        : <span>{titulo}: {mandado ? `mandado el ${mandado}` : 'pendiente (sale solo a las 11)'}
+          {' · '}<button type="button" className="ac-esc-l" {...marca('-prueba')} disabled={!!paso} onClick={prueba}>{paso === 'probando' ? 'Mandando…' : 'Mandarme una prueba'}</button>
+          {!mandado && <>{' · '}<button type="button" className="ac-esc-l" {...marca('-mandar')} disabled={!!paso} onClick={() => setPaso('confirmar')}>{paso === 'mandando' ? 'Mandando…' : 'Mandar ahora'}</button></>}</span>}
+      {msg && <span className={'ac-esc-msg' + (msg.mal ? ' mal' : '')} role="status" {...marca('-msg')}> {msg.t}</span>}
+      {mailId && <div className="ac-esc-estado" {...marca('-estado')}>
         {!estado ? 'Estado del mail: consultando en unos segundos…'
           : <button type="button" className="ac-esc-l" title="Volver a consultar" onClick={() => consultar(mailId)}>{estado.mail?.estado ? `Estado del mail: ${estado.mail.estado}` : estado.mail?.error ?? 'Estado del mail: sin datos'}</button>}
-        {estado?.dominio && <div data-escaso-dominio>{estado.dominio.error && estado.dominio.verificado === null ? estado.dominio.error
+        {estado?.dominio && <div {...marca('-dominio')}>{estado.dominio.error && estado.dominio.verificado === null ? estado.dominio.error
           : estado.dominio.verificado ? `Dominio ${estado.dominio.dominio}: verificado`
           : `Dominio ${estado.dominio.dominio}: falta verificar (SPF/DKIM)${estado.dominio.pendientes.length ? ` · pendientes: ${estado.dominio.pendientes.join(', ')}` : estado.dominio.error ? ` · ${estado.dominio.error}` : ''}`}</div>}
       </div>}

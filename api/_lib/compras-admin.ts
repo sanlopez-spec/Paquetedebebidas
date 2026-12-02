@@ -7,7 +7,9 @@ import { BASE_ID, FLD, TBL, listar } from './sesion.js';
 import { escribir } from './panel.js';
 import { calcularCompras, dolarDe, ORIGEN_CLUB, type FilaBotella, type FilaGuarda } from './valor.js';
 import { dolaresPorMes, getDolarDelMes } from './dolar.js';
-import { enVentana, sociosConMail } from './escasos.js';
+import { enVentana, mesAnteriorDe, sociosConMail } from './escasos.js';
+import { CAMPOS_VERTICAL, verticalesDe } from './verticales.js';
+import { claveVertical } from './colecciones.js';
 import { hoyAR } from './hoy.js';
 import { cuotaONull, cuotaUSDDelMes, leerCambios } from './cuota.js';
 
@@ -20,9 +22,9 @@ export const B = {
   formato: FLD.bFormato, cantidad: FLD.bComprada, fecha: FLD.bFecha, pagadoArs: 'fld7kmHUsYsQrMPxv', sugeridoArs: 'fldhhYrxkUpjTKEb9',
   consumidas: 'fldD5WKffD2MD03z8', vivino: 'fldWS6koVIWrXerQv', mailEscaso: 'fldjh8EXc4sIYKyd6', mesTc: 'fld8zKmDSDftsrf2K', tcValor: 'fldhi9rlfEJdnylCY', pagadoUsd: FLD.bPagadoUSD, sugeridoUsd: FLD.bSugeridoUSD,
   costoHist: 'fldJPYJKSz31wkRj5', sugeridoHist: 'fldFGPcRrjiciZyk7', origen: FLD.bOrigen, provincia: 'fld4xdlvVVkMasePd', linea: 'fldjrlB7S79dZzU00', icono: FLD.bIcono,
-  enGuarda: FLD.bEnGuarda, valorEst: FLD.bValorUSD, gananciaEstiba: FLD.bGananciaEstiba, seCobraEn: FLD.bSeCobraEn,
+  enGuarda: FLD.bEnGuarda, revisar: FLD.bRevisar, mailVertical: FLD.bMailVertical, valorEst: FLD.bValorUSD, gananciaEstiba: FLD.bGananciaEstiba, seCobraEn: FLD.bSeCobraEn,
 } as const;
-const CAMPOS = Object.values(B);
+const CAMPOS = [...new Set([...Object.values(B), ...CAMPOS_VERTICAL])];
 
 const txt = (v: any): string => String(Array.isArray(v) ? v[0] ?? '' : v?.name ?? v ?? '').trim();
 const num = (v: any) => Number(Array.isArray(v) ? v[0] : v) || 0;
@@ -34,6 +36,8 @@ export interface LineaCompra {
   id: string; vino: string; anada: number | null; bodega: string; cepa: string; cantidad: number; abiertas: number;
   costoArs: number; sugeridoArs: number; costoUsd: number; sugeridoUsd: number;
   vivino: number | null; mailEscaso: string | null;   // Vivino y la fecha del mail de vino súper escaso (null = no se mandó)
+  // el mail de colección vertical de ese vino: null = el vino no es parte de una vertical pendiente ni avisada en estos dos meses
+  vertical?: { estado: 'pendiente' } | { estado: 'mandado'; fecha: string } | null;
 }
 
 async function botellasDeCava(cavaId: string) {
@@ -124,7 +128,20 @@ export async function comprasMes(cavaId: string, mesPedido?: string) {
   // el renglón del mail de vino súper escaso: sólo si el mes tiene vinos de 4,7 o más dentro de la ventana del mail
   const hayEscasos = lineas.some(l => enVentana(`${mes}-01`, l.vivino ?? 0, ORIGEN_CLUB, hoyAR().slice(0, 7)));
   const escaso = hayEscasos ? await sociosConMail(cavaId) : null;
-  return { cava: cavaId, mes, mesHoy, meses, saldoDesde, dolar: dolarMes || null, lineas, escaso, mesHoyAR: mesHoy, presupuesto: informe.meses.find(m => m.mes === mes) ?? null, opciones: opcionesDe(todas) };
+  // el renglón del mail de colección vertical: en los vinos del mes en curso o del anterior que son parte de una vertical pendiente o avisada
+  let hayVerticales = false;
+  if (mes === mesHoy || mes === mesAnteriorDe(mesHoy)) {
+    const verticales = new Map(verticalesDe(delaCava, mesHoy).map(v => [v.clave, v]));
+    for (const l of lineas) {
+      const v = verticales.get(claveVertical(l.vino));
+      if (!v) continue;
+      const propia = String(delaCava.find(b => b.id === l.id)?.fields[B.mailVertical] ?? '').slice(0, 10);
+      l.vertical = propia ? { estado: 'mandado', fecha: propia } : v.pendiente ? { estado: 'pendiente' } : v.mandado ? { estado: 'mandado', fecha: v.mandado } : null;
+      if (l.vertical) hayVerticales = true;
+    }
+  }
+  const vertical = hayVerticales ? escaso ?? await sociosConMail(cavaId) : null;
+  return { cava: cavaId, mes, mesHoy, meses, saldoDesde, dolar: dolarMes || null, lineas, escaso, vertical, mesHoyAR: mesHoy, presupuesto: informe.meses.find(m => m.mes === mes) ?? null, opciones: opcionesDe(todas) };
 }
 
 // el registro de una línea de compra (valida que sea de Compra club) y su cava
