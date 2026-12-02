@@ -154,6 +154,9 @@
 /* ── Planes (selector / dark bg) ───────────────────────────────── */
 .club-root .selector { background: var(--ink); color: var(--parchment); margin: 0; border-bottom: 1px solid #3a2228; padding: 0; }
 .selector .wrap { padding-top: 66px; padding-bottom: 66px; }
+/* la franja de arriba (con el menú del nombre) va por encima del resto de las franjas: todas tienen z-index 1 y la que sigue (el encabezado)
+   tapaba el menú y se quedaba con el clic de "Panel Admin" */
+.wrap:has(> .topbar) { z-index: 2; }
 .selector .sec-title { color: var(--parchment-2); }
 
 .compare { margin-top: 24px; overflow-x: auto; }

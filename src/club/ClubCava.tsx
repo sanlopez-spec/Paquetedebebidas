@@ -3047,7 +3047,8 @@ export default function ClubCava() {
   const soloCatalogo = datosSocio && !esGrupo && !conCuota;
   // con sesión, lo que depende de los datos de la cava (Compras, sus avisos y Valor) no se dibuja hasta que llegan: nada aparece y después se va
   // (si alguno falla, sigue como antes)
-  const esperandoDatos = !!ses.sesion && (apiEstado === 'cargando' || montos.estado === 'cargando');
+  // (mientras carga la sesión tampoco: si no, se ve un momento la cava pública)
+  const esperandoDatos = !ses.listo || (!!ses.sesion && (apiEstado === 'cargando' || montos.estado === 'cargando'));
   const esDuenoInd = !!jt.datos?.individual && !!jt.datos.esDueno;
   const mesHoyM = mt?.informe.mesEnCurso ?? '';
   const saldoDesde = mt?.compras?.saldoDesde ?? '';
