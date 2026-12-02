@@ -2604,14 +2604,24 @@ export default function ClubCava() {
   const club = useCavaClub(cavaAct && !esGrupal(cavaAct) && cavaAct.propia ? cavaAct.id : null);
   // Tu plan: se lee al abrir #plan (todas las cavas de la persona; el editor abre en la elegida si se puede)
   const tuPlan = useTuPlan(ruta.s === 'plan' && !!ses.sesion);
+  // Cambiar de cava vuelve al Inicio. Pero al cargar la página la cava pasa de "ninguna" a la de la persona cuando llega la sesión: ese primer
+  // cambio no es del socio y no toca el # (así #admin, #plan, #compras/club… abren al primer clic y al entrar directo).
   const cavaPrevia = useRef(cavaPedida);
+  const cargandoSesion = useRef(!ses.listo);
   useEffect(() => {
     if (cavaPrevia.current === cavaPedida) return;
+    const alCargar = cavaPrevia.current === null && cargandoSesion.current;
     cavaPrevia.current = cavaPedida;
     setApiData(null); setApiEstado('cargando'); setCepaSel(null);
-    goSection(irJuntada.current ? 'consumos' : '');
+    if (!alCargar || irJuntada.current) goSection(irJuntada.current ? 'consumos' : '');
     irJuntada.current = false;
   }, [cavaPedida]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ses.listo) cargandoSesion.current = false; }, [ses.listo]);
+  // con la sesión ya cargada, un # que la persona no puede ver va al Inicio: #admin sin ser Admin, #plan sin sesión
+  useEffect(() => {
+    if (!isStandalone || !ses.listo) return;
+    if ((/^#admin(\/|$)/.test(location.hash) && !ses.usuario?.admin) || (ruta.s === 'plan' && !ses.sesion)) navigate('/club/cava', { replace: true });
+  }, [ses.listo, ses.sesion, ses.usuario?.admin, location.hash]);   // eslint-disable-line react-hooks/exhaustive-deps
   // si la cava no cambia al entrar (la #001 es la pública), el pedido se da por cumplido igual
   useEffect(() => { if (ses.sesion && ses.cavaId) { const t = setTimeout(() => { irJuntada.current = false; }, 0); return () => clearTimeout(t); } }, [ses.sesion, ses.cavaId]);
   useEffect(() => {
@@ -3292,6 +3302,8 @@ export default function ClubCava() {
   // PANEL ADMIN (#admin y #admin/{cava}): la barra de arriba de siempre y, en el celular, sin la barra fija de abajo
   // ─────────────────────────────────────────────────────────────────
   if (isStandalone && /^#admin(\/|$)/.test(location.hash)) {
+    // mientras carga la sesión (o si no es Admin, hasta que el # vuelva al Inicio): sólo la cabecera
+    if (!ses.listo || !ses.usuario?.admin) return <div className="club-root tablero-app" ref={rootRef} data-pantalla="admin">{SVG_SYMBOLS}{header}</div>;
     const partesAdmin = location.hash.slice(1).split('?')[0].split('/');
     const cavaAdmin = partesAdmin[1] ?? '';
     const vinoAdmin = partesAdmin[2] ? decodeURIComponent(partesAdmin[2]) : '';
@@ -3419,7 +3431,7 @@ export default function ClubCava() {
               onVolverClub={() => goSection('compras', 'club')}
               cavaSel={ses.cavaId ?? null} onAdminCava={id => { window.location.hash = 'admin/' + id; }}
               panel={pp => <PanelDetalle clave={pp.clave} titulo={pp.titulo} subtitulo={pp.subtitulo} cajas={pp.cajas} lineas={pp.lineas} cuerpo={pp.cuerpo} onClose={pp.onClose} />} />
-          : <div className="tshell"><div className="tpanel"><EstadoVacio /></div></div>}
+          : ses.listo ? <div className="tshell"><div className="tpanel"><EstadoVacio /></div></div> : null}
         {barra}
         {hojaCavasNodo}
       </div>
