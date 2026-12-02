@@ -281,7 +281,7 @@ export function InvitacionClub({ dolar, onEmpezar }: { dolar: number | null; onE
       </div>
       <div className="vi-gr-acc">
         <BotonEmpezar onEmpezar={onEmpezar} />
-        <p className="vi-gr-letra">Vos elegís cuánto poner por mes.</p>
+        <p className="vi-gr-letra">Vos elegís cuánto vino comprar por mes.</p>
       </div>
     </div>
   );

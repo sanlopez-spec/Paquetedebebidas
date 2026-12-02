@@ -99,8 +99,10 @@ function Pildora({ plan }: { plan: Plan | null }) {
 function Tabla({ hoy, conCambio, l }: { hoy: Plan | null; conCambio: Plan | null; l: LecturaPlan }) {
   const ge = (p: Plan) => (l.guardaExtra ? formatPesos(l.guardaExtra[p]) : p === 'Reserva' ? 'USD 0,15' : 'USD 0,10');
   const cls = (p: Plan) => (p === hoy ? ' tp-col-hoy' : p === conCambio ? ' tp-col-cambio' : '');
+  // la marca va debajo del nombre; el renglón se reserva en las dos columnas, así "Reserva" y "Gran Reserva" quedan a la misma altura
   const marca = (p: Plan) => (p === hoy ? <span className="tp-marca tp-marca-hoy" data-tp="marca-hoy">hoy</span>
-    : p === conCambio ? <span className="tp-marca tp-marca-cambio" data-tp="marca-cambio">con el cambio</span> : null);
+    : p === conCambio ? <span className="tp-marca tp-marca-cambio" data-tp="marca-cambio">con el cambio</span>
+    : <span className="tp-marca" aria-hidden="true">{' '}</span>);
   const fila = (rot: string, r: ReactNode, g: ReactNode) => (
     <tr><th scope="row">{rot}</th><td className={cls('Reserva')}>{r}</td><td className={cls('Gran Reserva')}>{g}</td></tr>
   );
@@ -110,7 +112,7 @@ function Tabla({ hoy, conCambio, l }: { hoy: Plan | null; conCambio: Plan | null
       <div className="tarjeta-clara tp-tabla">
         <table>
           <thead>
-            <tr><th />{(['Reserva', 'Gran Reserva'] as Plan[]).map(p => <th key={p} scope="col" className={'tp-col' + cls(p)} data-tp-col={p}>{marca(p)}<span className="tp-col-n">{p}</span></th>)}</tr>
+            <tr><th />{(['Reserva', 'Gran Reserva'] as Plan[]).map(p => <th key={p} scope="col" className={'tp-col' + cls(p)} data-tp-col={p}><span className="tp-col-n">{p}</span>{marca(p)}</th>)}</tr>
           </thead>
           <tbody>
             {fila('Vino por mes', 'USD 50 a 99', 'USD 100 o más')}
@@ -191,7 +193,7 @@ export function PantallaTuPlan({ l, error, pedir, onVolver, deClub, onVolverClub
           <button type="button" aria-label={`Restar USD ${PASO}`} data-tp="menos" disabled={!(n > min) && /^\d+$/.test(valor.trim())} onClick={() => paso(-PASO)}>−</button>
           <label className="tp-campo">
             <small>USD</small>
-            <input type="text" inputMode="numeric" pattern="[0-9]*" value={valor} data-tp="valor" aria-label="USD por mes" aria-invalid={!vale}
+            <input type="text" inputMode="numeric" pattern="[0-9]*" value={valor} data-tp="valor" style={{ width: `${Math.max(1, valor.length)}ch` }} aria-label="USD por mes" aria-invalid={!vale}
               onChange={e => setValor(e.target.value.replace(/[^\d]/g, '').slice(0, 5))} />
             <small>por mes</small>
           </label>
