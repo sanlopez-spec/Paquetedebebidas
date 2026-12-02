@@ -12,6 +12,7 @@ import { FichaVino, PantallaVinos } from './AdminVinos';
 import AdminCompras, { avisoSaldo, numerosMes, type Datos as ComprasDatos } from './AdminCompras';
 import SelectorFlechas from './SelectorFlechas';
 import './admin.css';
+import './sommelier.css';   // la tarjeta de aviso de la app (.som-card), para "Cambios de plan"
 
 // ── tipos (lo que devuelve api/admin-cavas) ──
 type Tipo = 'grupal' | 'individual' | 'catalogo';
@@ -22,7 +23,9 @@ interface Resumen {
 }
 interface MesActual { asignado: number; disponible: number; queda: number; saldoAnterior: number | null; botellas: number; arrastre: boolean; mes: string; cuota: number; dolar: number | null }
 interface Persona { id: string; nombre: string; email: string }
-interface Lista { dolar: { mes: string; valor: number } | null; mesHoy: string; porRevisar?: number; vinosPorRevisar?: number; cavas: Resumen[]; usuarios: Persona[];
+// un pedido de "Tu plan" (api/_lib/panel.ts, CambioPanel)
+interface CambioPlan { id: string; cava: string; numero: string; persona: string; anterior: number; usd: number; desde: string; pedidoEl: string; estado: string; pasaAGranReserva: boolean }
+interface Lista { dolar: { mes: string; valor: number } | null; mesHoy: string; porRevisar?: number; vinosPorRevisar?: number; cavas: Resumen[]; usuarios: Persona[]; cambios?: CambioPlan[];
   totales: { cavas: number; grupales: number; individuales: number; catalogo: number; socios: number; cuotaUsd: number; deudaArs: number; deudores: number } }
 interface Socio { id: string; nombre: string; email: string; telefono: string; notas: string; rol: string; desde: string; membresia: string | null;
   alDia: boolean; meses: number; debeArs: number; aFavorUsd: number; adeudados: string[]; otras: string[] }
@@ -31,6 +34,7 @@ interface Pago { id: string; usuario: string; usuarioNombre: string; mes: string
 interface CavaFicha extends Omit<Resumen, 'mesActual' | 'socios' | 'sociosNombres'> {
   mesActual: MesActual | null; cuotaSocioUsd: number; saldoInicial: number; saldoDesde: string; cuotasDesde: string; notas: string; grupoId: string | null;
   socios: Socio[]; mesesArs: MesArs[]; guarda: { id: string; mes: string; cuotaArs: number | null; guardaArs: number }[];
+  cambioPendiente?: { id: string; usd: number; desde: string } | null;   // pedido desde Tu plan, rige desde un mes que todavía no llegó
 }
 interface Ficha { dolar: Lista['dolar']; hoy: string; mesHoy: string; usuarios: Persona[]; pagos: Pago[];
   cava: CavaFicha }
@@ -164,6 +168,42 @@ function ComprasCelda({ c }: { c: Resumen }) {
 }
 const subtitulo = (c: Resumen) => c.tipo === 'catalogo' ? 'Solo catálogo' : `${TIPO_TXT[c.tipo]} · desde ${mesAnio(c.fundacion.slice(0, 7))}`;
 
+// "pedido el 1/12 21:30" (hora de Argentina)
+const pedidoEl = (iso: string) => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const p = Object.fromEntries(new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(d).map(x => [x.type, x.value]));
+  return `${p.day}/${p.month} ${p.hour}:${p.minute}`;
+};
+// Arriba de Cavas: los pedidos de "Tu plan" que todavía no vio el Admin. "Visto" lo saca del aviso.
+function AvisoCambios({ cambios, onVisto }: { cambios: CambioPlan[]; onVisto: () => void }) {
+  const [trabajando, setT] = useState(''), [error, setError] = useState('');
+  if (!cambios.length) return null;
+  const visto = async (id: string) => {
+    setT(id); setError('');
+    try { await pedir('cambioCuotaVisto', { id }); onVisto(); } catch (e) { setError(e instanceof Error ? e.message : 'No pudimos guardar.'); }
+    setT('');
+  };
+  return (
+    <aside className="som-card av-card adm-cambios" data-adm="cambios" aria-label="Cambios de plan">
+      <div className="som-cuerpo">
+        <span className="som-rot">CAMBIOS DE PLAN</span>
+        {cambios.map(c => (
+          <div key={c.id} className="adm-cambio" data-adm-cambio={c.id}>
+            <div className="adm-cambio-txt">
+              <b>{c.numero} · {c.persona} · de USD {puntos(c.anterior)} a USD {puntos(c.usd)} desde {mesAnio(c.desde)}</b>
+              <small>pedido el {pedidoEl(c.pedidoEl)}{c.pasaAGranReserva ? ' · pasa a Gran Reserva' : ''}</small>
+            </div>
+            <button type="button" className="adm-cambio-visto" data-adm="visto" disabled={!!trabajando} onClick={() => visto(c.id)}>{trabajando === c.id ? '…' : 'Visto'}</button>
+          </div>
+        ))}
+        {error && <p className="ses-error" role="alert">{error}</p>}
+      </div>
+    </aside>
+  );
+}
+
 function PantallaLista({ ir, lista, error, recargar }: { ir: (h: string) => void; lista: Lista | null; error: string; recargar: () => void }) {
   const { fmt } = useDinero();
   const [q, setQ] = useState(''), [tipo, setTipo] = useState('todos'), [plan, setPlan] = useState('todos'), [conDeuda, setConDeuda] = useState(false);
@@ -183,6 +223,7 @@ function PantallaLista({ ir, lista, error, recargar }: { ir: (h: string) => void
       {!lista && !error && <p className="adm-gris adm-cargando" role="status">Cargando…</p>}
       {lista && (
         <>
+          <AvisoCambios cambios={lista.cambios ?? []} onVisto={recargar} />
           {(lista.porRevisar ?? 0) > 0 && <p className="adm-gris adm-revisar" data-adm="por-revisar"><a href="#admin/vinos?filtro=completar" className="adm-gris adm-revisar-link" onClick={e => { e.preventDefault(); ir('admin/vinos?filtro=completar'); }}>{lista.porRevisar} {lista.porRevisar === 1 ? 'botella con datos por revisar' : 'botellas con datos por revisar'}</a></p>}
           <Totales l={lista} />
           <div className="adm-filtros">
@@ -396,7 +437,7 @@ function PantallaFicha({ id, recargarLista, volver }: { id: string; recargarList
   const [mesSel, setMesSel] = useState(''), [porMes, setPorMes] = useState<Record<string, ComprasDatos>>({});
   const [lista, setLista] = useState<{ mes: string; botellas: number }[]>([]);
   const detalleRef = useRef<HTMLDivElement>(null);
-  const [hoja, setHoja] = useState<null | { t: 'config' | 'notas' | 'pago' | 'sumar' } | { t: 'socio'; s: Socio } | { t: 'guarda'; mes: string }>(null);
+  const [hoja, setHoja] = useState<null | { t: 'config' | 'notas' | 'pago' | 'sumar' | 'cancelarCambio' } | { t: 'socio'; s: Socio } | { t: 'guarda'; mes: string }>(null);
   const cargar = useCallback(() => {
     setError('');
     pedir<Ficha>('detail', undefined, `&cava=${encodeURIComponent(id)}`).then(d => { ponerDolar(d.dolar); setF(d); }).catch(e => setError(e.message));
@@ -494,7 +535,14 @@ function PantallaFicha({ id, recargarLista, volver }: { id: string; recargarList
           <div className="tpanel" data-adm="config">
             <h3>Configuración<button type="button" className="cm-link" onClick={() => setHoja({ t: 'config' })}>Editar</button></h3>
             <dl className="adm-dl">
-              <dt>Cuota mensual</dt><dd data-adm="cuota-mensual">{c.cuotaUsd == null ? 'Sin cuota' : `USD ${puntos(c.cuotaUsd)} · ${presupuestoHoy != null ? ars(presupuestoHoy) : '…'}`}</dd>
+              <dt>Cuota mensual</dt><dd data-adm="cuota-mensual">{c.cuotaUsd == null ? 'Sin cuota' : `USD ${puntos(c.cuotaUsd)} · ${presupuestoHoy != null ? ars(presupuestoHoy) : '…'}`}
+                {c.cambioPendiente && (
+                  <span className="adm-cuota-pend" data-adm="cambio-pendiente">
+                    Desde {mesNombre(c.cambioPendiente.desde)}: USD {puntos(c.cambioPendiente.usd)}
+                    <button type="button" className="cm-link" data-adm="cancelar-cambio" onClick={() => setHoja({ t: 'cancelarCambio' })}>Cancelar cambio</button>
+                  </span>
+                )}
+              </dd>
               <dt>Tipo</dt><dd>{TIPO_TXT[c.tipo]}</dd>
               <dt>Fundación</dt><dd>{c.fundacion ? cap(mesAnio(c.fundacion.slice(0, 7))) : '—'}</dd>
               <dt>Cuotas desde</dt><dd>{c.cuotasDesde ? cap(mesAnio(c.cuotasDesde)) : '—'}</dd>
@@ -532,12 +580,27 @@ function PantallaFicha({ id, recargarLista, volver }: { id: string; recargarList
       <LineaDolar />
 
       {hoja?.t === 'config' && <HojaConfig f={f} onCerrar={() => setHoja(null)} onGuardado={d => { guardado(d); setHoja(null); }} />}
+      {hoja?.t === 'cancelarCambio' && c.cambioPendiente && <HojaCancelarCambio f={f} onCerrar={() => setHoja(null)} onGuardado={d => { guardado(d); setHoja(null); }} />}
       {hoja?.t === 'notas' && <HojaNotas f={f} onCerrar={() => setHoja(null)} onGuardado={d => { guardado(d); setHoja(null); }} />}
       {hoja?.t === 'socio' && <HojaSocio f={f} s={hoja.s} onCerrar={() => setHoja(null)} onGuardado={d => { guardado(d); setHoja(null); }} />}
       {hoja?.t === 'sumar' && <HojaSumar f={f} onCerrar={() => setHoja(null)} onGuardado={d => { guardado(d); setHoja(null); }} onParcial={guardado} />}
       {hoja?.t === 'guarda' && <HojaGuarda f={f} mes={hoja.mes} onCerrar={() => setHoja(null)} onGuardado={d => { guardado(d); setHoja(null); }} />}
       {hoja?.t === 'pago' && <HojaPago f={f} onCerrar={() => setHoja(null)} onGuardado={d => { guardado(d); setHoja(null); }} />}
     </div>
+  );
+}
+
+// ── cancelar un cambio de cuota pedido desde Tu plan: queda "Cancelado" (Saldo desde y Cuotas desde quedan como están) ──
+function HojaCancelarCambio({ f, onCerrar, onGuardado }: { f: Ficha; onCerrar: () => void; onGuardado: (d: Ficha) => void }) {
+  const c = f.cava, x = c.cambioPendiente!;
+  const { trabajando, error, enviar } = useEnvio(async () => { onGuardado(await pedir<Ficha>('cambioCuotaCancelar', { id: x.id })); });
+  return (
+    <Hoja titulo={`Cancelar el cambio a USD ${puntos(x.usd)}`} onCerrar={onCerrar}>
+      <form className="ses-form" onSubmit={enviar} data-adm="hoja-cancelar-cambio">
+        <p className="adm-gris">La cuota de esta cava sigue en USD {puntos(c.cuotaUsd ?? 0)} y el plan vuelve a calcularse sin este cambio.</p>
+        <Guardar trabajando={trabajando} error={error} texto="Cancelar cambio" />
+      </form>
+    </Hoja>
   );
 }
 

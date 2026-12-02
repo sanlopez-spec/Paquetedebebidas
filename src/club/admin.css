@@ -156,3 +156,16 @@
 .adm-vino-campos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .adm-vino-campos .adm-ancho { grid-column: 1 / -1; }
 .adm-falta-sola { margin-left: 0; }
+
+/* Tu plan · el aviso "Cambios de plan" (la tarjeta de aviso de la app, .som-card) y el cambio pendiente en Configuración */
+.adm-cambios { margin: 0 0 16px; }
+.adm-cambios .som-cuerpo { width: 100%; }
+.adm-cambio { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.adm-cambio:last-of-type { border-bottom: 0; }
+.adm-cambio-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.adm-cambio-txt b { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.adm-cambio-txt small { font-size: 12px; color: #6a4a4f; }
+.adm-cambio-visto { flex: none; height: 30px; padding: 0 14px; border: 1px solid var(--card-linea); border-radius: 999px; background: var(--card-clara);
+  font: 600 12.5px "Archivo", sans-serif; color: #6B1E2E; cursor: pointer; }
+.adm-cuota-pend { display: block; margin-top: 4px; font-size: 12.5px; font-weight: 500; color: #6a4a4f; }
+.adm-cuota-pend .cm-link { margin-left: 8px; padding: 0; background: none; border: 0; font: 600 12px "Archivo", sans-serif; color: #6B1E2E; cursor: pointer; }
