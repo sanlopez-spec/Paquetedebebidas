@@ -5,6 +5,14 @@
       "destination": "/respuesta.html"
     },
     {
+      "source": "/club",
+      "destination": "/club.html"
+    },
+    {
+      "source": "/club/(.*)",
+      "destination": "/club.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
