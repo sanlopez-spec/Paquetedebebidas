@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, lazy, Suspense } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect, lazy, Suspense, type MouseEvent, type Ref } from 'react';
 import { useSearchParams, Link } from 'react-router';
 import './club.css';
 import './landing.css';
@@ -10,6 +10,20 @@ import { ponerDolar, useDinero } from './montos';
 import { LineaComercial } from './Dinero';
 
 const LazyClubCava = lazy(() => import('./ClubCava'));
+
+// "Para vos" (cava individual) o "Con amigos" (cava del grupo): cambia el hero, el video, las capturas de la app, los planes y el mensaje
+type Modo = 'vos' | 'amigos';
+const VIDEOS: Record<Modo, string> = { vos: '/club/landing/asi-funciona.mp4', amigos: '/club/landing/con-amigos.mp4' };
+const HERO: Record<Modo, { titulo: string; bajada: string }> = {
+  vos: {
+    titulo: 'Una cava que crece sola.',
+    bajada: 'Elegís cuánto vino comprar por mes y lo conseguís con hasta 40\u00a0% de descuento. Nosotros guardamos las botellas en la cava del club y vos seguís tu colección desde el celular, hasta el día que decidas abrirlas.',
+  },
+  amigos: {
+    titulo: 'Los mejores vinos se abren con amigos.',
+    bajada: 'Compartan una cava con su grupo: compran entre todos con hasta 40\u00a0% de descuento y nosotros guardamos las botellas. En cada juntada, la app registra qué abrieron, quiénes fueron y qué puntaje le puso cada uno.',
+  },
+};
 
 // First slide is rendered live (ResumenSlide) so its numbers match /api/cava; the rest are screenshots
 const SLIDES = [
@@ -26,6 +40,65 @@ function planLabel(total: number) {
 
 export default function Club() {
   const [searchParams] = useSearchParams();
+  const [modo, setModo] = useState<Modo>(() => (searchParams.get('modo') === 'amigos' ? 'amigos' : 'vos'));
+  const [quieto] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  // anclas con scroll suave (sin tocar el # de la URL: el modal del tablero usa el historial)
+  function irA(e: MouseEvent, id: string) {
+    e.preventDefault();
+    const behavior: ScrollBehavior = quieto ? 'auto' : 'smooth';
+    const el = id ? document.getElementById(id) : null;
+    if (el) el.scrollIntoView({ behavior, block: 'start' });
+    else window.scrollTo({ top: 0, behavior });
+  }
+
+  // el selector aparece en la cabecera cuando el del hero sale de la pantalla
+  const heroSwRef = useRef<HTMLDivElement>(null);
+  const [conSw, setConSw] = useState(false);
+  useEffect(() => {
+    const el = heroSwRef.current;
+    if (!el || !('IntersectionObserver' in window)) return;
+    const io = new IntersectionObserver(e => setConSw(!e[0].isIntersecting && e[0].boundingClientRect.top < 100), { rootMargin: '-56px 0px 0px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  // la portada: la cava se llena de a bloques en 9 segundos y vuelve a empezar (antes de pintar, para que no se vea llena un instante)
+  const posterRef = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (quieto || !posterRef.current) return;
+    const imgs = Array.from(posterRef.current.querySelectorAll<HTMLImageElement>('.lnd-poster-img'));
+    const anims = imgs.slice(1).map((im, j) => {
+      const a = (900 + (j + 1) * 800) / 9000;
+      return im.animate(
+        [{ opacity: 0, offset: 0 }, { opacity: 0, offset: a }, { opacity: 1, offset: a + 0.06 }, { opacity: 1, offset: 0.93 }, { opacity: 0, offset: 1 }],
+        { duration: 9000, iterations: Infinity },
+      );
+    });
+    return () => anims.forEach(x => x.cancel());
+  }, [quieto]);
+
+  // el video: capa a pantalla completa; la X, tocar afuera y Escape la cierran
+  const [video, setVideo] = useState<Modo | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  function abrirVideo() {
+    setVideo(modo);
+    trackGA('club_video', { formato: modo });
+    trackClarity('club_video');
+  }
+  function cerrarVideo() {
+    const v = videoRef.current;
+    if (v) { v.pause(); v.removeAttribute('src'); v.load(); }
+    setVideo(null);
+  }
+  useEffect(() => {
+    if (!video) return;
+    lockScroll();
+    videoRef.current?.play()?.catch(() => {});
+    function onKey(e: KeyboardEvent) { if (e.key === 'Escape') cerrarVideo(); }
+    window.addEventListener('keydown', onKey);
+    return () => { window.removeEventListener('keydown', onKey); unlockScroll(); };
+  }, [video]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Slider
   const [slide, setSlide] = useState(0);
@@ -207,7 +280,6 @@ export default function Club() {
     <div className="club-root">
       {/* la landing va en .lnd; el modal del tablero, afuera, como hermano (BotonSesion monta su panel en .club-root) */}
       <div className="lnd">
-      <div className="club-bg-gradient" aria-hidden="true" />
 
       {/* SVG sprite */}
       <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
@@ -229,42 +301,51 @@ export default function Club() {
         </symbol>
       </svg>
 
-      {/* Topbar */}
-      <div className="wrap">
-        <div className="topbar">
-          <div className="brandmark">
-            <svg className="crest" style={{ color: 'var(--burgundy)' }}>
-              <use href="#crest" />
-            </svg>
-            <b>Club EDB</b>
-            <span className="reg-small reg">Vinos de guarda · desde 2021</span>
-          </div>
-          <div className="topbar-acc">
+      {/* Cabecera */}
+      <header className={`lnd-top${conSw ? ' lnd-con-sw' : ''}`}>
+        <div className="lnd-w lnd-top-w">
+          <a className="lnd-marca lnd-foco" href="#" aria-label="Club EDB, inicio" onClick={e => irA(e, '')}>
+            <img className="lnd-img lnd-marca-img" src="/logo-edb-negro.png" alt="EDB" width={66} height={22} />
+            <span className="lnd-marca-i" aria-hidden="true" />
+            <span className="lnd-marca-b">Club</span>
+          </a>
+          <nav className="lnd-nav" aria-label="Secciones">
+            <a className="lnd-nav-a lnd-foco" href="#precios" onClick={e => irA(e, 'precios')}>Precios</a>
+            <a className="lnd-nav-a lnd-foco" href="#app" onClick={e => irA(e, 'app')}>La app</a>
+            <a className="lnd-nav-a lnd-foco" href="#planes" onClick={e => irA(e, 'planes')}>Planes</a>
+          </nav>
+          <div className="lnd-der">
+            <Selector modo={modo} onModo={setModo} clase="lnd-sw-d" />
+            <a className="lnd-tienda lnd-foco" href="https://www.estaciondebebidas.com/" target="_blank" rel="noopener noreferrer">Tienda online</a>
             <BotonSesion variante="claro" />
-            <a href="#alta" className="btn btn-ghost">Sumarme</a>
           </div>
         </div>
-      </div>
-
-      {/* Hero */}
-      <header className="wrap hero">
-        <div className="hero-grid">
-          <div className="hero-text">
-            <h1>Una cava que crece sola.</h1>
-            <p className="lede">
-              Definís tu presupuesto y cada mes te asignamos botellas de distintas gamas,
-              cepas y añadas, que se añejan en nuestra cava profesional o en tu cava personal.
-            </p>
-            <p className="lede" style={{ marginTop: 10 }}>
-              Arrancá tu colección solo o con un grupo de amigos.
-            </p>
-            <div className="hero-actions">
-              <a href="#alta" className="btn btn-solid">Sumarme al club</a>
-              <a href="#colecciones" className="btn btn-ghost">Ver el tablero</a>
-            </div>
-          </div>
+        <div className="lnd-sw-barra">
+          <div className="lnd-w lnd-sw-barra-w"><Selector modo={modo} onModo={setModo} /></div>
         </div>
       </header>
+
+      {/* Hero */}
+      <section className="lnd-sec lnd-hero">
+        <div className="lnd-w lnd-hero-w">
+          <div className="lnd-hero-txt">
+            <Selector modo={modo} onModo={setModo} swRef={heroSwRef} />
+            <h1 className="lnd-h1">{HERO[modo].titulo}</h1>
+            <p className="lnd-lead">{HERO[modo].bajada}</p>
+            <div className="lnd-ctas">
+              <a className="lnd-btn lnd-pri lnd-foco" href="#planes" onClick={e => irA(e, 'planes')}>Ver planes</a>
+              <button className="lnd-btn lnd-secu lnd-foco" type="button" onClick={openModal}>Explorá una cava real</button>
+            </div>
+          </div>
+          <button className="lnd-poster lnd-foco" type="button" ref={posterRef} aria-label="Ver el video, 45 segundos" onClick={abrirVideo}>
+            {(quieto ? [5] : [0, 1, 2, 3, 4, 5]).map(i => (
+              <img key={i} className="lnd-img lnd-poster-img" src={`/club/landing/cava${i}.jpg`} alt="" {...(quieto || i === 0 ? {} : { fetchpriority: 'low' })} />
+            ))}
+            <span className="lnd-play" />
+            <span className="lnd-dur">0:45</span>
+          </button>
+        </div>
+      </section>
 
       {/* Colecciones — tablero del club */}
       <section id="colecciones" className="wrap">
@@ -695,6 +776,13 @@ export default function Club() {
         </p>
       </footer>
 
+      {/* El video */}
+      {video && (
+        <div className="lnd-capa" role="dialog" aria-modal="true" aria-label="Video del club" onClick={e => { if (e.target === e.currentTarget) cerrarVideo(); }}>
+          <button className="lnd-x lnd-foco" type="button" aria-label="Cerrar el video" onClick={cerrarVideo}>×</button>
+          <video ref={videoRef} className="lnd-video" src={VIDEOS[video]} controls playsInline preload="none" />
+        </div>
+      )}
       </div>
 
       {/* Tablero modal — lazy-loaded, opens on "Abrir el tablero" */}
@@ -787,5 +875,18 @@ function Crest() {
       <path d="M21 20 H39 M22 20 C22 30 26 34 30 34 C34 34 38 30 38 20" fill="none" stroke="currentColor" strokeWidth="2" />
       <path d="M30 34 V48 M23 49 H37" fill="none" stroke="currentColor" strokeWidth="2" />
     </svg>
+  );
+}
+
+// "Para vos / Con amigos": hay tres (hero, cabecera en compu y segunda fila de la cabecera en celular) y muestran lo mismo
+function Selector({ modo, onModo, clase, swRef }: { modo: Modo; onModo: (m: Modo) => void; clase?: string; swRef?: Ref<HTMLDivElement> }) {
+  return (
+    <div className={`lnd-sw${clase ? ' ' + clase : ''}`} role="group" aria-label="¿Para quién es la cava?" ref={swRef}>
+      {(['vos', 'amigos'] as const).map(m => (
+        <button key={m} type="button" className="lnd-sw-b lnd-foco" aria-pressed={modo === m} onClick={() => onModo(m)}>
+          {m === 'vos' ? 'Para vos' : 'Con amigos'}
+        </button>
+      ))}
+    </div>
   );
 }
