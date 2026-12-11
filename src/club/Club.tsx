@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, lazy, Suspense } from 'react';
 import { useSearchParams, Link } from 'react-router';
 import './club.css';
+import './landing.css';
 import { trackClarity, trackGA, trackPixel } from '../app/utils';
 import { club001, club001Resumen, buildResumen, type CavaResumen } from './data/cava-stats';
 import { lockScroll, unlockScroll } from './scroll-lock';
@@ -204,6 +205,8 @@ export default function Club() {
 
   return (
     <div className="club-root">
+      {/* la landing va en .lnd; el modal del tablero, afuera, como hermano (BotonSesion monta su panel en .club-root) */}
+      <div className="lnd">
       <div className="club-bg-gradient" aria-hidden="true" />
 
       {/* SVG sprite */}
@@ -691,6 +694,8 @@ export default function Club() {
           <Link className="ref" to="/club/condiciones">Condiciones del club</Link>
         </p>
       </footer>
+
+      </div>
 
       {/* Tablero modal — lazy-loaded, opens on "Abrir el tablero" */}
       {isModalVisible && (

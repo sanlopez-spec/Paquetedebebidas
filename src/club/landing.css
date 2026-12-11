@@ -1,0 +1,48 @@
+/* Landing de /club (versión 2). La referencia es docs/mockups/landing-v2/index.html: medidas, colores y cortes salen de su <style>.
+   Todo va debajo de .lnd y con clases lnd-: nada de selectores por etiqueta, para no alcanzar a BotonSesion, al modal del tablero ni a la app. */
+
+@font-face { font-family: 'EDB Fraunces'; src: url('/club/landing/fonts/fraunces.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'EDB Archivo'; src: url('/club/landing/fonts/archivo.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
+
+/* ── base ───────────────────────────────────────────────────────── */
+.lnd {
+  --papel: #F2EAD8; --lino: #E9DFC7; --marfil: #FBF6EA; --tinta: #241318; --texto: #4A3C3F; --gris: #6B5D57; --bordo: #6E1A2F;
+  --cava: #211518; --oro: #E3C58A; --verde: #2C4A3B; --linea: rgba(36,19,24,.16); --borde: #CFC3AB; --k: .77;
+  box-sizing: border-box; background: var(--papel); color: var(--tinta);
+  font: 400 17px/1.5 'EDB Archivo', system-ui, sans-serif; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;
+}
+.lnd [class*="lnd-"] { box-sizing: border-box; }
+.lnd .lnd-img { max-width: 100%; display: block; }
+.lnd .lnd-sw-b, .lnd .lnd-poster, .lnd .lnd-tab, .lnd .lnd-x, .lnd .lnd-btn { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.lnd .lnd-foco:focus-visible { outline: 2.5px solid var(--bordo); outline-offset: 3px; }
+.lnd .lnd-osc .lnd-foco:focus-visible, .lnd .lnd-cierre .lnd-foco:focus-visible, .lnd .lnd-pie .lnd-foco:focus-visible { outline-color: var(--oro); }
+.lnd .lnd-w { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+.lnd .lnd-sec { padding: 52px 0; scroll-margin-top: 100px; border-bottom: 0; }
+.lnd .lnd-h1 { margin: 0; font: 500 43px/1.04 'EDB Fraunces', serif; letter-spacing: -.022em; font-variation-settings: 'opsz' 144; text-wrap: balance; }
+.lnd .lnd-h2 { margin: 0; font: 500 31px/1.1 'EDB Fraunces', serif; letter-spacing: -.018em; font-variation-settings: 'opsz' 110; text-wrap: balance; }
+.lnd .lnd-mini { margin: 0; max-width: none; font-size: 13px; line-height: 1.45; color: var(--gris); text-wrap: pretty; }
+
+/* botones */
+.lnd .lnd-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 22px; border: 0; border-radius: 6px; font: 600 16px/1.2 'EDB Archivo', sans-serif; text-decoration: none; text-align: center; white-space: nowrap; }
+.lnd .lnd-btn.lnd-pri { background: var(--bordo); color: #FBF4E6; }
+.lnd .lnd-btn.lnd-secu { background: transparent; box-shadow: inset 0 0 0 1.5px var(--tinta); color: var(--tinta); }
+.lnd .lnd-btn.lnd-linea { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(242,234,216,.55); color: var(--papel); }
+.lnd .lnd-btn.lnd-ancho { display: flex; width: 100%; }
+@media (hover: hover) {
+  .lnd .lnd-btn.lnd-pri:hover { background: #5A1426; }
+  .lnd .lnd-btn.lnd-secu:hover { background: rgba(36,19,24,.06); }
+  .lnd .lnd-btn.lnd-linea:hover { background: rgba(242,234,216,.1); }
+}
+
+@media (max-width: 359px) {
+  .lnd { --k: .7; }
+  .lnd .lnd-h1 { font-size: 38px; }
+}
+@media (min-width: 900px) {
+  .lnd { font-size: 18px; --k: .86; }
+  .lnd .lnd-w { padding: 0 40px; }
+  .lnd .lnd-sec { padding: 92px 0; scroll-margin-top: 64px; }
+  .lnd .lnd-h1 { font-size: 66px; }
+  .lnd .lnd-h2 { font-size: 46px; }
+  .lnd .lnd-mini { font-size: 14px; }
+}
