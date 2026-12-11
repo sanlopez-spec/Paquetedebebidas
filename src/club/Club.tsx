@@ -19,7 +19,7 @@ const HERO: Record<Modo, { titulo: string; bajada: string }> = {
     bajada: 'Elegís cuánto vino comprar por mes y lo conseguís con hasta 40\u00a0% de descuento. Nosotros guardamos las botellas en la cava del club y vos seguís tu colección desde el celular, hasta el día que decidas abrirlas.',
   },
   amigos: {
-    titulo: 'Los mejores vinos se abren con amigos.',
+    titulo: 'Los mejores vinos se\u00a0abren con amigos.',
     bajada: 'Compartan una cava con su grupo: compran entre todos con hasta 40\u00a0% de descuento y nosotros guardamos las botellas. En cada juntada, la app registra qué abrieron, quiénes fueron y qué puntaje le puso cada uno.',
   },
 };
@@ -268,14 +268,13 @@ export default function Club() {
             <span className="lnd-marca-i" aria-hidden="true" />
             <span className="lnd-marca-b">Club</span>
           </a>
-          <nav className="lnd-nav" aria-label="Secciones">
-            <a className="lnd-nav-a lnd-foco" href="#precios" onClick={e => irA(e, 'precios')}>Precios</a>
-            <a className="lnd-nav-a lnd-foco" href="#app" onClick={e => irA(e, 'app')}>La app</a>
-            <a className="lnd-nav-a lnd-foco" href="#planes" onClick={e => irA(e, 'planes')}>Planes</a>
+          <nav className="lnd-nav" aria-label="Estación de Bebidas">
+            <Link className="lnd-nav-a lnd-foco" to="/">Inicio</Link>
+            <a className="lnd-nav-a lnd-foco" href="https://www.estaciondebebidas.com/" target="_blank" rel="noopener noreferrer">Tienda online</a>
+            <Link className="lnd-nav-a lnd-foco" to="/#local-barracas">Locales</Link>
           </nav>
           <div className="lnd-der">
             <Selector modo={modo} onModo={cambiarModo} clase="lnd-sw-d" />
-            <a className="lnd-tienda lnd-foco" href="https://www.estaciondebebidas.com/" target="_blank" rel="noopener noreferrer">Tienda online</a>
             <BotonSesion variante="claro" />
           </div>
         </div>
@@ -366,7 +365,7 @@ export default function Club() {
           <div className="lnd-tabla">
             <div className="lnd-tp" role="table" aria-label="Planes del club">
               <div className="lnd-c lnd-hd lnd-vacio" /><div className="lnd-c lnd-hd lnd-r">Reserva</div><div className="lnd-c lnd-hd lnd-g">Gran Reserva</div>
-              <div className="lnd-c lnd-l">Vino por mes{modo === 'amigos' && <small className="lnd-tp-s">entre todos</small>}</div>
+              <div className="lnd-c lnd-l">Presupuesto mensual{modo === 'amigos' && <small className="lnd-tp-s">entre todos</small>}</div>
               <div className="lnd-c lnd-r lnd-precio"><small className="lnd-tp-s">desde</small><b className="lnd-tp-b">{q(50)}</b><small className="lnd-tp-s">USD{'\u00a0'}50 a 99</small></div>
               <div className="lnd-c lnd-g lnd-precio"><small className="lnd-tp-s">desde</small><b className="lnd-tp-b">{q(100)}</b><small className="lnd-tp-s">USD{'\u00a0'}100 o más</small></div>
               <div className="lnd-c lnd-l">Descuento</div><div className="lnd-c lnd-r">hasta 30{'\u00a0'}%</div><div className="lnd-c lnd-g">hasta 40{'\u00a0'}%</div>

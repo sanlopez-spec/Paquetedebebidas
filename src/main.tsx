@@ -12,9 +12,25 @@ const ClubReferidos = lazy(() => import("./club/ClubReferidos"));
 const ClubNegocios = lazy(() => import("./club/negocios/ClubNegocios"));
 const ClubCondiciones = lazy(() => import("./club/ClubCondiciones"));
 
+// Al cambiar de página: sin #, arriba de todo. Con # (por ejemplo /#local-barracas, desde el club), baja hasta ese elemento
+// apenas aparece, y lo mantiene arriba mientras la página termina de cargar (secciones e imágenes), hasta que la persona toca algo.
 function RootLayout() {
-  const { pathname } = useLocation();
-  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    if (!hash) { window.scrollTo(0, 0); return; }
+    const id = decodeURIComponent(hash.slice(1));
+    const ir = () => { document.getElementById(id)?.scrollIntoView({ block: "start", behavior: "instant" as ScrollBehavior }); };
+    const mo = new MutationObserver(ir);
+    const ro = new ResizeObserver(ir);
+    const eventos = ["wheel", "touchstart", "keydown", "mousedown"];
+    const fin = () => { mo.disconnect(); ro.disconnect(); clearTimeout(t); eventos.forEach(e => window.removeEventListener(e, fin)); };
+    const t = window.setTimeout(fin, 3000);
+    mo.observe(document.body, { childList: true, subtree: true });
+    ro.observe(document.body);
+    eventos.forEach(e => window.addEventListener(e, fin, { passive: true }));
+    ir();
+    return fin;
+  }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
   return <Outlet />;
 }
 
