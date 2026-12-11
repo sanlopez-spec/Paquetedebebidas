@@ -3,7 +3,6 @@ import { useSearchParams, Link } from 'react-router';
 import './club.css';
 import './landing.css';
 import { trackClarity, trackGA, trackPixel } from '../app/utils';
-import { club001, club001Resumen, buildResumen, type CavaResumen } from './data/cava-stats';
 import { lockScroll, unlockScroll } from './scroll-lock';
 import { BotonSesion } from './Sesion';
 import { formatPesos, ponerDolar, useDinero } from './montos';
@@ -24,19 +23,6 @@ const HERO: Record<Modo, { titulo: string; bajada: string }> = {
     bajada: 'Compartan una cava con su grupo: compran entre todos con hasta 40\u00a0% de descuento y nosotros guardamos las botellas. En cada juntada, la app registra qué abrieron, quiénes fueron y qué puntaje le puso cada uno.',
   },
 };
-
-// First slide is rendered live (ResumenSlide) so its numbers match /api/cava; the rest are screenshots
-const SLIDES = [
-  { src: '', alt: 'Tablero: Resumen de la cava' },
-  { src: '/club/tablero-cepas.jpg', alt: 'Tablero: Cepas' },
-  { src: '/club/tablero-anadas.jpg', alt: 'Tablero: Añadas' },
-  { src: '/club/tablero-etiquetas.jpg', alt: 'Tablero: Etiquetas' },
-];
-
-function planLabel(total: number) {
-  return total >= 100 ? 'Plan Gran Reserva' : 'Plan Reserva';
-}
-
 
 // WhatsApp: el único contacto. Las tres entradas (Planes, el cierre y el botón fijo) usan el mismo link.
 const WHATSAPP = '5491165803342';
@@ -180,30 +166,6 @@ export default function Club() {
     return () => { window.removeEventListener('keydown', onKey); unlockScroll(); };
   }, [video]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Slider
-  const [slide, setSlide] = useState(0);
-  const touchX0 = useRef<number | null>(null);
-  const N = SLIDES.length;
-
-  function goSlide(k: number) {
-    setSlide(((k % N) + N) % N);
-  }
-
-  // Form
-  const [fmt, setFmt] = useState<'Individual' | 'Grupal'>('Individual');
-  const [home, setHome] = useState('');
-  const [budget, setBudget] = useState(50);
-  const [count, setCount] = useState(4);
-  const [name, setName] = useState('');
-  const [contact, setContact] = useState('');
-  const [refVal, setRefVal] = useState('');
-  const [submitted, setSubmitted] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-
-  const nameRef = useRef<HTMLInputElement>(null);
-  const contactRef = useRef<HTMLInputElement>(null);
-
   // Tablero modal
   type ModalState = 'closed' | 'open' | 'closing';
   const [modalState, setModalState] = useState<ModalState>('closed');
@@ -278,21 +240,10 @@ export default function Club() {
     };
   }, [isModalVisible]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Pre-fill ?ref= URL param
-  useEffect(() => {
-    const r = searchParams.get('ref');
-    if (r) setRefVal(r);
-  }, [searchParams]);
-
-  // Landing stats + phone resumen (fetched from /api/cava, fallback to JSON)
-  const [resumen, setResumen] = useState<CavaResumen>(club001Resumen);
-
-  // Los montos se muestran en pesos al dólar oficial del mes (viene en /api/cava). Hasta que llega, "…"; si no llega, en USD.
+  // Los montos de los planes van en pesos al dólar oficial del mes: /api/cava se pide solo para eso. Hasta que llega, "…"; si no llega, en USD.
   const din = useDinero();
   const [dolarListo, setDolarListo] = useState(false);
   const q = (usd: number) => (dolarListo ? din.cuota(usd) : '…');
-  const qVeces = (usd: number, n: number) => (dolarListo ? din.cuotaVeces(usd, n) : '…');
-  const qChico = (usd: number) => (dolarListo ? din.chico(usd) : '…');
 
   useEffect(() => {
     fetch('/api/cava')
@@ -300,86 +251,14 @@ export default function Club() {
       .then((d: any) => {
         ponerDolar(d?.dolar);
         setDolarListo(true);
-        if (!d || !d.landing || d.error) return;
-        const base = d.perfiles?.grupal && d.data?.grupal
-          ? buildResumen(d.perfiles.grupal, d.data.grupal, d.landing.abiertas)
-          : club001Resumen;
-        setResumen({ ...base, enGuarda: d.landing.enGuarda, abiertas: d.landing.abiertas });
       })
       .catch(() => { setDolarListo(true); });
   }, []);
-
-  // Derived
-  const isGrupal = fmt === 'Grupal';
-  const total = isGrupal ? budget * count : budget;
-  const isGR = total >= 100;
-
-  async function handleSubmit() {
-    if (!name.trim()) { nameRef.current?.focus(); return; }
-    if (!contact.trim()) { contactRef.current?.focus(); return; }
-    setSubmitting(true);
-    setSubmitError(null);
-    try {
-      const res = await fetch('/api/club-lead', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          nombre:       name.trim(),
-          celular:      contact.trim(),
-          formato:      fmt,
-          integrantes:  isGrupal ? count : null,
-          cuota:        budget,
-          guardaEnCasa: home || null,
-          recomienda:   refVal.trim() || null,
-          urlOrigen:    window.location.href,
-        }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({})) as { error?: string };
-        throw new Error(data.error || 'Error del servidor');
-      }
-      const json = await res.json() as { ok?: boolean };
-      if (!json.ok) throw new Error('Error del servidor');
-      trackGA('Lead', { content_name: isGR ? 'club_gran_reserva' : 'club_reserva' });
-      trackPixel('Lead');
-      trackClarity('club_lead');
-      setSubmitted(true);
-      setTimeout(() => {
-        document.getElementById('alta')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 50);
-    } catch (_e) {
-      setSubmitError('No pudimos enviar tus datos. Probá de nuevo o escribínos por WhatsApp.');
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  const confirmChannel = contact.includes('@') ? 'email' : 'WhatsApp';
 
   return (
     <div className="club-root">
       {/* la landing va en .lnd; el modal del tablero, afuera, como hermano (BotonSesion monta su panel en .club-root) */}
       <div className="lnd">
-
-      {/* SVG sprite */}
-      <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
-        <symbol id="crest" viewBox="0 0 60 72">
-          <path d="M4 6 H56 V40 C56 56 44 66 30 71 C16 66 4 56 4 40 Z" fill="none" stroke="currentColor" strokeWidth="2.5"/>
-          <path d="M4 6 H56 V40 C56 56 44 66 30 71 C16 66 4 56 4 40 Z" fill="rgba(169,132,60,.08)"/>
-          <path d="M21 20 H39 M22 20 C22 30 26 34 30 34 C34 34 38 30 38 20" fill="none" stroke="currentColor" strokeWidth="2"/>
-          <path d="M30 34 V48 M23 49 H37" fill="none" stroke="currentColor" strokeWidth="2"/>
-          <circle cx="30" cy="14" r="1.6" fill="currentColor"/>
-        </symbol>
-        <symbol id="ic-person" viewBox="0 0 24 24">
-          <circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" strokeWidth="1.8"/>
-          <path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
-        </symbol>
-        <symbol id="ic-group" viewBox="0 0 24 24">
-          <circle cx="9" cy="8" r="3.4" fill="none" stroke="currentColor" strokeWidth="1.8"/>
-          <path d="M2.5 19c0-3.4 2.9-5.4 6.5-5.4s6.5 2 6.5 5.4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
-          <path d="M16 5.5a3.4 3.4 0 0 1 0 6.6M17.5 13.8c2.6.4 4.5 2.2 4.5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
-        </symbol>
-      </svg>
 
       {/* Cabecera */}
       <header className={`lnd-top${conSw ? ' lnd-con-sw' : ''}`}>
@@ -549,7 +428,7 @@ export default function Club() {
       )}
       </div>
 
-      {/* Tablero modal — lazy-loaded, opens on "Abrir el tablero" */}
+      {/* Modal del tablero: lo abren los dos "Explorá una cava real" */}
       {isModalVisible && (
         <div
           className={`tablero-overlay${modalState === 'closing' ? ' closing' : ''}`}
@@ -586,59 +465,6 @@ export default function Club() {
         </div>
       )}
     </div>
-  );
-}
-
-// Live replica of the tablero "Resumen" screenshot, fed by /api/cava (or the JSON fallback)
-function ResumenSlide({ r, label }: { r: CavaResumen; label: string }) {
-  return (
-    <div className="pres" role="img" aria-label={`${label}: ${r.enGuarda} botellas en guarda, ${r.abiertas} vinos consumidos`}>
-      <div className="pres-top">
-        <span className="pres-brand"><Crest />Club EDB</span>
-        <span className="pres-tag">Tu cava, en tiempo real</span>
-      </div>
-      <div className="pres-body">
-        <div className="pres-pick">
-          <div className="on">Cava del club<small>Grupal · del grupo</small></div>
-          <div>Cava individual<small>Cartera propia</small></div>
-        </div>
-        <div className="pres-perfil">
-          <span className="pres-av"><Crest /></span>
-          <div>
-            <div className="pres-name">{r.nombre}{r.alias && <small>{r.alias}</small>}</div>
-            <div className="pres-meta">
-              Cava grupal · {r.miembros} miembros · Fundada {r.fundado} · {r.abiertas} vinos consumidos
-            </div>
-          </div>
-        </div>
-        <div className="pres-stats">
-          <div>
-            <b>{r.enGuarda}</b><span>botellas en guarda</span>
-            {r.eq750 > r.enGuarda && <em>equivalen a {r.eq750} de 750 ml</em>}
-          </div>
-          <div><b>{r.bodegas}</b><span>bodegas distintas</span></div>
-          <div><b>{r.edad} <small>años</small></b><span>edad promedio</span></div>
-          <div><b>{r.cepas}</b><span>cepas distintas</span></div>
-        </div>
-        <div className="pres-lock">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="5" y="10.5" width="14" height="10" rx="1.5" fill="none" stroke="currentColor" strokeWidth="2" />
-            <path d="M8 10.5V7a4 4 0 0 1 8 0v3.5" fill="none" stroke="currentColor" strokeWidth="2" />
-          </svg>
-          <div><b>Valor de la cava</b><span>Disponible para miembros del club</span></div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Crest() {
-  return (
-    <svg className="pres-crest" viewBox="0 0 60 72" aria-hidden="true">
-      <path d="M4 6 H56 V40 C56 56 44 66 30 71 C16 66 4 56 4 40 Z" fill="none" stroke="currentColor" strokeWidth="2.5" />
-      <path d="M21 20 H39 M22 20 C22 30 26 34 30 34 C34 34 38 30 38 20" fill="none" stroke="currentColor" strokeWidth="2" />
-      <path d="M30 34 V48 M23 49 H37" fill="none" stroke="currentColor" strokeWidth="2" />
-    </svg>
   );
 }
 

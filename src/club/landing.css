@@ -197,7 +197,7 @@
 /* "Pesos al dólar oficial de …" (LineaComercial) con el estilo de la línea chica de la maqueta */
 .lnd .lnd-cond-linea .din-linea { margin: 12px 0 0; max-width: none; font-size: 13px; line-height: 1.45; color: var(--gris); text-wrap: pretty; }
 .lnd .lnd-accion { display: grid; gap: 14px; justify-items: center; }
-.lnd .lnd-cond { font-size: 14.5px; font-weight: 600; color: var(--bordo); text-underline-offset: 3px; }
+.lnd .lnd-cond { font-size: 14.5px; font-weight: 600; color: var(--bordo); text-decoration: underline; text-underline-offset: 3px; }
 
 /* ── cierre ─────────────────────────────────────────────────────── */
 .lnd .lnd-cierre { position: relative; padding: 60px 0; background: var(--cava) url('/club/landing/frente.jpg') center 30%/cover; color: var(--papel); }
