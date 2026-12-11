@@ -175,3 +175,86 @@
   .lnd .lnd-app-pie { grid-column: 1; grid-row: 3; margin-top: 34px; justify-items: start; }
   .lnd .lnd-app .lnd-tel { grid-column: 2; grid-row: 1/5; align-self: center; }
 }
+
+/* ── planes ─────────────────────────────────────────────────────── */
+.lnd .lnd-planes-cols { display: grid; gap: 22px; }
+.lnd .lnd-tp { display: grid; grid-template-columns: 116px minmax(0,1fr) minmax(0,1.14fr); align-items: stretch; font-size: 14.5px; line-height: 1.25; }
+.lnd .lnd-tp .lnd-c { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 50px; padding: 10px 6px; border-top: 1px solid rgba(36,19,24,.14); text-align: center; }
+.lnd .lnd-tp .lnd-l { align-items: flex-start; padding-left: 0; padding-right: 10px; text-align: left; }
+.lnd .lnd-tp-s { font-size: 12px; line-height: 1.3; color: var(--gris); }
+.lnd .lnd-tp .lnd-hd { align-self: end; min-height: 0; padding: 13px 4px 11px; border-top: 0; border-radius: 7px 7px 0 0; font: 600 17px/1.1 'EDB Fraunces', serif; white-space: nowrap; }
+.lnd .lnd-tp .lnd-hd.lnd-vacio { background: transparent; }
+.lnd .lnd-tp .lnd-hd.lnd-r { background: #E4D9C1; }
+.lnd .lnd-tp .lnd-hd.lnd-g { padding-top: 17px; background: var(--bordo); color: var(--papel); box-shadow: inset 0 3px 0 #C9A65C; }
+.lnd .lnd-tp .lnd-g { background: var(--lino); font-weight: 600; }
+.lnd .lnd-tp-b { font: 500 22px/1.15 'EDB Fraunces', serif; font-variation-settings: 'opsz' 60; }
+.lnd .lnd-tp .lnd-g .lnd-tp-b { font-weight: 600; }
+.lnd .lnd-tp .lnd-fin { border-bottom: 1px solid rgba(36,19,24,.14); }
+.lnd .lnd-tp .lnd-g.lnd-fin { border-radius: 0 0 7px 7px; }
+.lnd .lnd-tp .lnd-no { color: #9A8D80; font-weight: 400; }
+.lnd .lnd-tp-ok { width: 17px; height: 14px; color: var(--verde); }
+.lnd .lnd-tp .lnd-precio { padding-top: 9px; padding-bottom: 11px; }
+/* "Pesos al dólar oficial de …" (LineaComercial) con el estilo de la línea chica de la maqueta */
+.lnd .lnd-cond-linea .din-linea { margin: 12px 0 0; max-width: none; font-size: 13px; line-height: 1.45; color: var(--gris); text-wrap: pretty; }
+.lnd .lnd-accion { display: grid; gap: 14px; justify-items: center; }
+.lnd .lnd-cond { font-size: 14.5px; font-weight: 600; color: var(--bordo); text-underline-offset: 3px; }
+
+/* ── cierre ─────────────────────────────────────────────────────── */
+.lnd .lnd-cierre { position: relative; padding: 60px 0; background: var(--cava) url('/club/landing/frente.jpg') center 30%/cover; color: var(--papel); }
+.lnd .lnd-cierre::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(33,21,24,.86), rgba(33,21,24,.72)); }
+.lnd .lnd-cierre-w { position: relative; }
+.lnd .lnd-cierre .lnd-h2 { font-size: 36px; }
+.lnd .lnd-msj { display: flex; align-items: center; gap: 12px; margin-top: 22px; padding: 10px 10px 10px 20px; border-radius: 28px; background: var(--papel); color: var(--tinta); text-decoration: none; font-size: 16px; line-height: 1.35; }
+.lnd .lnd-msj-tx { flex: 1; text-wrap: pretty; }
+.lnd .lnd-msj-i { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--bordo); color: var(--papel); }
+.lnd .lnd-msj-svg { width: 22px; height: 22px; }
+
+/* ── pie ────────────────────────────────────────────────────────── */
+.lnd .lnd-pie { padding: 30px 0 28px; background: #170E10; color: #CFC2AD; font-size: 14px; border-bottom: 0; }
+.lnd .lnd-pie .lnd-marca { color: var(--papel); }
+.lnd .lnd-pie-ul { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 20px; margin: 18px 0 0; padding: 0; list-style: none; }
+.lnd .lnd-pie-a { display: inline-flex; align-items: center; min-height: 40px; text-decoration: none; color: var(--papel); font-weight: 500; }
+.lnd .lnd-legal { margin: 18px 0 0; max-width: none; padding-top: 16px; border-top: 1px solid rgba(242,234,216,.16); font-size: 12.5px; color: #A89B88; text-wrap: balance; }
+
+/* ── botón fijo del celular (z-index 25: por debajo de todo lo que se abre) ── */
+.lnd .lnd-fija { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: rgba(242,234,216,.97); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-top: 1px solid var(--linea); transform: translateY(110%); transition: transform .28s cubic-bezier(.2,.75,.2,1); }
+.lnd .lnd-fija.lnd-on { transform: none; }
+.lnd .lnd-fija .lnd-btn { min-height: 46px; }
+
+@media (max-width: 359px) {
+  .lnd .lnd-tp { grid-template-columns: 88px minmax(0,1fr) minmax(0,1.2fr); font-size: 13.5px; }
+  .lnd .lnd-tp .lnd-l { padding-right: 6px; }
+  .lnd .lnd-tp .lnd-hd { font-size: 14.5px; }
+  .lnd .lnd-tp-b { font-size: 19px; }
+  .lnd .lnd-tp-s { font-size: 11px; }
+}
+@media (min-width: 900px) {
+  .lnd .lnd-planes-cols { max-width: 820px; margin: 0 auto; gap: 30px; }
+  .lnd .lnd-planes .lnd-h2 { font-size: 52px; text-align: center; }
+  .lnd .lnd-tp { grid-template-columns: minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.1fr); font-size: 18px; }
+  .lnd .lnd-tp .lnd-c { min-height: 68px; padding: 12px 10px; }
+  /* en la maqueta estas cuatro le ganan por especificidad a la regla de arriba: acá se repiten después */
+  .lnd .lnd-tp .lnd-l { padding-left: 4px; padding-right: 10px; }
+  .lnd .lnd-tp .lnd-hd { min-height: 0; padding: 19px 8px 16px; font-size: 25px; }
+  .lnd .lnd-tp .lnd-hd.lnd-g { padding-top: 24px; }
+  .lnd .lnd-tp .lnd-precio { padding-top: 9px; padding-bottom: 11px; }
+  .lnd .lnd-tp-b { font-size: 32px; }
+  .lnd .lnd-tp-s { font-size: 14px; }
+  .lnd .lnd-tp-ok { width: 20px; height: 16px; }
+  .lnd .lnd-cond-linea .din-linea { font-size: 14px; }
+  .lnd .lnd-planes .lnd-accion { grid-auto-flow: column; justify-content: center; align-items: center; gap: 28px; }
+  .lnd .lnd-planes .lnd-accion .lnd-btn { width: auto; padding: 0 34px; }
+  .lnd .lnd-cierre { padding: 110px 0; background-position: center 6%; }
+  .lnd .lnd-cierre .lnd-h2 { font-size: 56px; }
+  .lnd .lnd-msj { display: inline-flex; max-width: 520px; margin-top: 28px; font-size: 18px; padding-left: 26px; }
+  @media (hover: hover) { .lnd .lnd-msj:hover .lnd-msj-i { background: #5A1426; } }
+  .lnd .lnd-cierre::before { background: linear-gradient(90deg, rgba(33,21,24,.94) 0%, rgba(33,21,24,.8) 45%, rgba(33,21,24,.3) 100%); }
+  .lnd .lnd-pie { padding: 40px 0 34px; font-size: 15px; }
+  .lnd .lnd-pie-w { display: grid; grid-template-columns: 1fr auto; column-gap: 60px; align-items: center; }
+  .lnd .lnd-pie-ul { grid-template-columns: repeat(4, auto); margin-top: 0; gap: 0 34px; }
+  .lnd .lnd-legal { grid-column: 1/-1; }
+  .lnd .lnd-fija { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lnd .lnd-fija { transition: none; }
+}

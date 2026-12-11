@@ -38,6 +38,13 @@ function planLabel(total: number) {
 }
 
 
+// WhatsApp: el único contacto. Las tres entradas (Planes, el cierre y el botón fijo) usan el mismo link.
+const WHATSAPP = '5491165803342';
+const MENSAJE: Record<Modo, string> = {
+  vos: 'Hola, quiero empezar a coleccionar vinos con Club EDB.',
+  amigos: 'Hola, queremos empezar una cava entre amigos con Club EDB.',
+};
+
 // Precios: el sugerido de cada vino; el de socios es el 60 % (40 % de descuento) y el total, la suma de lo que se ahorra
 // precio sugerido de bodega, diciembre 2026
 const PRECIOS: { vino: string; sugerido: number }[] = [
@@ -69,6 +76,34 @@ export default function Club() {
   const [searchParams] = useSearchParams();
   const [modo, setModo] = useState<Modo>(() => (searchParams.get('modo') === 'amigos' ? 'amigos' : 'vos'));
   const [quieto] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  // el mensaje de WhatsApp (con ?ref=, dice quién lo recomendó)
+  const recomendo = (searchParams.get('ref') ?? '').trim();
+  const mensaje = MENSAJE[modo] + (recomendo ? ` Me recomendó ${recomendo}.` : '');
+  const linkWa = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(mensaje)}`;
+  function tocarWa() {
+    trackGA('Lead', { content_name: 'club_whatsapp_' + modo });
+    trackPixel('Lead');
+    trackClarity('club_whatsapp');
+  }
+
+  // botón fijo (celular): aparece cuando no hay otro botón de acción a la vista y ya se bajó más de 200 px
+  const ctasRef = useRef<HTMLDivElement>(null);
+  const ctaPlanesRef = useRef<HTMLAnchorElement>(null);
+  const cierreRef = useRef<HTMLElement>(null);
+  const pieRef = useRef<HTMLElement>(null);
+  const [fija, setFija] = useState(false);
+  useEffect(() => {
+    const els = [ctasRef.current, ctaPlanesRef.current, cierreRef.current, pieRef.current].filter((x): x is HTMLElement => !!x);
+    if (!('IntersectionObserver' in window) || !els.length) return;
+    const visibles = new Map<Element, boolean>();
+    const io = new IntersectionObserver(es => {
+      es.forEach(e => visibles.set(e.target, e.isIntersecting));
+      setFija(![...visibles.values()].some(Boolean) && window.scrollY > 200);
+    }, { threshold: 0 });
+    els.forEach(el => io.observe(el));
+    return () => io.disconnect();
+  }, []);
 
   // las pestañas de la app: avanzan solas cada 4,2 s mientras el celular está a la vista; al tocar una, dejan de avanzar
   const [tab, setTab] = useState(0);
@@ -377,7 +412,7 @@ export default function Club() {
             <Selector modo={modo} onModo={cambiarModo} swRef={heroSwRef} />
             <h1 className="lnd-h1">{HERO[modo].titulo}</h1>
             <p className="lnd-lead">{HERO[modo].bajada}</p>
-            <div className="lnd-ctas">
+            <div className="lnd-ctas" ref={ctasRef}>
               <a className="lnd-btn lnd-pri lnd-foco" href="#planes" onClick={e => irA(e, 'planes')}>Ver planes</a>
               <button className="lnd-btn lnd-secu lnd-foco" type="button" onClick={openModal}>Explorá una cava real</button>
             </div>
@@ -446,315 +481,64 @@ export default function Club() {
       </section>
 
       {/* Planes */}
-      <section id="planes" className="selector">
-        <div className="wrap">
-          <h2 className="sec-title">Planes y formatos</h2>
-          <div className="compare">
-            <table>
-              <thead>
-                <tr>
-                  <th className="feat"></th>
-                  <th>
-                    <div className="plan-tab"><span className="pname">Reserva</span></div>
-                  </th>
-                  <th className="hot">
-                    <div className="plan-tab plan-tab-hot"><span className="pname">Gran Reserva</span></div>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr className="pricerow">
-                  <td className="feat">
-                    <span className="pricerow-label">Presupuesto mensual</span>
-                    <span className="compare-feat-note">El monto lo elegís vos</span>
-                  </td>
-                  <td className="pricerow-amt">Desde {q(50)} por mes</td>
-                  <td className="hot pricerow-amt">Desde {q(100)} por mes</td>
-                </tr>
-                <tr>
-                  <td className="feat">Descuento sobre sugerido de bodega</td>
-                  <td>Hasta 30%</td>
-                  <td className="hot">Hasta 40%</td>
-                </tr>
-                <tr>
-                  <td className="feat">Guarda incluida</td>
-                  <td>30 botellas</td>
-                  <td className="hot">60 botellas</td>
-                </tr>
-                <tr>
-                  <td className="feat">Guarda extra, por botella al mes</td>
-                  <td>{qChico(0.15)}</td>
-                  <td className="hot">{qChico(0.10)}</td>
-                </tr>
-                <tr>
-                  <td className="feat">Tablero de tu cava en el celular</td>
-                  <td>✓</td>
-                  <td className="hot">✓</td>
-                </tr>
-                <tr>
-                  <td className="feat">Prioridad en vinos escasos</td>
-                  <td className="no">—</td>
-                  <td className="hot">✓</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <LineaComercial texto="landing" />
-
-          <div className="fmt3">
-            <span className="fmt3-label">Solo o con amigos</span>
-            <div className="fmt3-grid">
-              <div className="fo">
-                <div className="fh">
-                  <svg><use href="#ic-person" /></svg>
-                  Individual
-                </div>
-                <p>Tu presupuesto, tu cava.</p>
-                <div className="num"><b>{q(50)}*</b><small>por mes</small></div>
-              </div>
-              <div className="fo">
-                <div className="fh">
-                  <svg><use href="#ic-group" /></svg>
-                  Grupal
-                </div>
-                <p>Suman cuotas y llegan más fácil a Gran Reserva.</p>
-                <div className="num"><b>{qVeces(50, 7)}*</b><small>7 × {q(50)} por mes</small></div>
-              </div>
+      <section className="lnd-sec lnd-planes" id="planes">
+        <div className="lnd-w lnd-planes-cols">
+          <h2 className="lnd-h2">Elegí cuánto vino comprar por mes</h2>
+          <div className="lnd-tabla">
+            <div className="lnd-tp" role="table" aria-label="Planes del club">
+              <div className="lnd-c lnd-hd lnd-vacio" /><div className="lnd-c lnd-hd lnd-r">Reserva</div><div className="lnd-c lnd-hd lnd-g">Gran Reserva</div>
+              <div className="lnd-c lnd-l">Vino por mes{modo === 'amigos' && <small className="lnd-tp-s">entre todos</small>}</div>
+              <div className="lnd-c lnd-r lnd-precio"><small className="lnd-tp-s">desde</small><b className="lnd-tp-b">{q(50)}</b><small className="lnd-tp-s">USD{'\u00a0'}50 a 99</small></div>
+              <div className="lnd-c lnd-g lnd-precio"><small className="lnd-tp-s">desde</small><b className="lnd-tp-b">{q(100)}</b><small className="lnd-tp-s">USD{'\u00a0'}100 o más</small></div>
+              <div className="lnd-c lnd-l">Descuento</div><div className="lnd-c lnd-r">hasta 30{'\u00a0'}%</div><div className="lnd-c lnd-g">hasta 40{'\u00a0'}%</div>
+              <div className="lnd-c lnd-l">Guarda incluida</div><div className="lnd-c lnd-r">30 botellas</div><div className="lnd-c lnd-g">60 botellas</div>
+              <div className="lnd-c lnd-l">Vinos escasos</div><div className="lnd-c lnd-r lnd-no">—</div><div className="lnd-c lnd-g">48{'\u00a0'}h antes</div>
+              <div className="lnd-c lnd-l lnd-fin">App del club</div><div className="lnd-c lnd-r lnd-fin"><Incluida /></div><div className="lnd-c lnd-g lnd-fin"><Incluida /></div>
             </div>
-            <p className="fmt-note">* Montos de ejemplo.</p>
+            <div className="lnd-cond-linea"><LineaComercial texto="condiciones" /></div>
+          </div>
+          <div className="lnd-accion">
+            <a className="lnd-btn lnd-pri lnd-ancho lnd-foco" ref={ctaPlanesRef} href={linkWa} target="_blank" rel="noopener noreferrer" onClick={tocarWa}>Empezar por WhatsApp</a>
+            <Link className="lnd-cond lnd-foco" to="/club/condiciones">Condiciones</Link>
           </div>
         </div>
       </section>
 
-      {/* Alta */}
-      <section id="alta" className="signup">
-        <div className="wrap">
-          <h2 className="sec-title">Anotate y coordinamos</h2>
-
-          {!submitted ? (
-            <div className="su-grid">
-              <div className="suform">
-                {/* Formato */}
-                <div className="field">
-                  <span>Cómo entrás</span>
-                  <div className="opts">
-                    {(['Individual', 'Grupal'] as const).map(f => (
-                      <div
-                        key={f}
-                        className={`opt${fmt === f ? ' on' : ''}`}
-                        onClick={() => setFmt(f)}
-                      >
-                        <b>{f}</b>
-                        <small>{f === 'Individual' ? 'Tu cava' : 'Con amigos'}</small>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Count — Grupal only */}
-                {isGrupal && (
-                  <div className="field">
-                    <span>¿Cuántos son?</span>
-                    <input
-                      className="in"
-                      type="number"
-                      min={2}
-                      step={1}
-                      value={count}
-                      inputMode="numeric"
-                      onChange={e => setCount(Math.max(2, parseInt(e.target.value, 10) || 2))}
-                    />
-                  </div>
-                )}
-
-                {/* Budget */}
-                <div className="field">
-                  <span>{isGrupal ? 'Cuánto pone cada uno por mes' : 'Cuánto ponés por mes'}</span>
-                  <div className="budget-row">
-                    <span className="cur">USD</span>
-                    <input
-                      className="in"
-                      type="number"
-                      min={50}
-                      step={5}
-                      value={budget}
-                      inputMode="numeric"
-                      onChange={e => setBudget(Math.max(50, parseInt(e.target.value, 10) || 50))}
-                    />
-                    <span className="bandtag reg">{planLabel(total)}</span>
-                  </div>
-                  {isGrupal && budget > 0 && count > 0 ? (
-                    <div className="gtotal">
-                      Cada uno: <b>{q(budget)}</b> · Total del grupo: <b>{qVeces(budget, count)} por mes</b>
-                    </div>
-                  ) : (
-                    <div className="gtotal">Hoy: <b>{q(budget)} por mes</b></div>
-                  )}
-                </div>
-
-                {/* Home wine */}
-                <div className="field">
-                  <span>¿Ya guardás vino en tu casa?</span>
-                  <div className="opts">
-                    {['Sí', 'No'].map(h => (
-                      <div
-                        key={h}
-                        className={`opt inline${home === h ? ' on' : ''}`}
-                        onClick={() => setHome(h)}
-                      >
-                        <b>{h}</b>
-                        <small>{h === 'Sí' ? 'tengo cava o guardo' : 'arranco de cero'}</small>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Name */}
-                <div className="field tight">
-                  <input
-                    ref={nameRef}
-                    className="in"
-                    type="text"
-                    placeholder="Nombre"
-                    aria-label="Nombre"
-                    autoComplete="name"
-                    value={name}
-                    onChange={e => setName(e.target.value)}
-                  />
-                </div>
-
-                {/* Contact */}
-                <div className="field tight">
-                  <input
-                    ref={contactRef}
-                    className="in"
-                    type="tel"
-                    placeholder="Celular"
-                    aria-label="Celular"
-                    autoComplete="tel"
-                    inputMode="tel"
-                    value={contact}
-                    onChange={e => setContact(e.target.value)}
-                  />
-                </div>
-
-                {/* Referral */}
-                <div className="field">
-                  <input
-                    className="in"
-                    type="text"
-                    placeholder="¿Quién te recomendó? (opcional)"
-                    aria-label="Quién te recomendó (opcional)"
-                    value={refVal}
-                    onChange={e => setRefVal(e.target.value)}
-                  />
-                </div>
-
-                <button
-                  className="btn btn-solid"
-                  style={{ width: '100%', padding: '14px' }}
-                  onClick={handleSubmit}
-                  disabled={submitting}
-                >
-                  {submitting ? 'Enviando…' : 'Quiero sumarme'}
-                </button>
-                {submitError && (
-                  <div className="submit-error">
-                    <p>{submitError}</p>
-                    <a
-                      className="btn btn-ghost"
-                      href="https://wa.me/5491165803342"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{ marginTop: 10, display: 'inline-block' }}
-                    >Escribir por WhatsApp</a>
-                  </div>
-                )}
-              </div>
-
-              {/* Live plan panel — hidden ≤820px via CSS */}
-              <aside className="receipt plan-live" aria-live="polite">
-                <h3>Tu plan</h3>
-                <div className="rline">
-                  <span>Cómo entrás</span>
-                  <b>{isGrupal ? (count ? `Grupal, ${count} personas` : 'Grupal') : 'Individual'}</b>
-                </div>
-                <div className="rline">
-                  <span>Por mes</span>
-                  <b>{isGrupal ? `${qVeces(budget, count)} el grupo` : q(budget)}</b>
-                </div>
-                <div className="rline">
-                  <span>Plan</span>
-                  <b>{isGR ? 'Gran Reserva' : 'Reserva'}</b>
-                </div>
-                <div className="rline">
-                  <span>Descuento sobre sugerido</span>
-                  <b>{isGR ? 'Hasta 40%' : 'Hasta 30%'}</b>
-                </div>
-                <div className="rline">
-                  <span>Guarda incluida</span>
-                  <b>{isGR ? '60 botellas' : '30 botellas'}</b>
-                </div>
-                <div className="rline">
-                  <span>Prioridad en vinos escasos</span>
-                  <b>{isGR ? 'Sí' : '—'}</b>
-                </div>
-              </aside>
-            </div>
-          ) : (
-            /* Confirmation */
-            <div
-              className="receipt confirm"
-              style={{ display: 'block', maxWidth: 560, marginTop: 34 }}
-              aria-live="polite"
-            >
-              <h3>Listo, te anotamos</h3>
-              <div className="rline"><span>Nombre</span><b>{name}</b></div>
-              <div className="rline">
-                <span>Cómo entrás</span>
-                <b>{isGrupal ? 'Grupal · cava compartida' : 'Individual'}</b>
-              </div>
-              {isGrupal && (
-                <div className="rline"><span>Integrantes</span><b>{count}</b></div>
-              )}
-              <div className="rline">
-                <span>Por mes</span>
-                <b>
-                  {isGrupal
-                    ? `${q(budget)} cada uno · ${qVeces(budget, count)} el grupo`
-                    : q(budget)}
-                </b>
-              </div>
-              <div className="rline"><span>Plan</span><b>{planLabel(total)}</b></div>
-              <div className="rline"><span>Guarda en casa</span><b>{home || '—'}</b></div>
-              {refVal && (
-                <div className="rline"><span>Te recomendó</span><b>{refVal}</b></div>
-              )}
-              <div className="stamp">
-                Te escribimos por {confirmChannel} para arrancar.
-              </div>
-            </div>
-          )}
+      {/* Cierre */}
+      <section className="lnd-sec lnd-cierre" id="empezar" ref={cierreRef}>
+        <div className="lnd-w lnd-cierre-w">
+          <h2 className="lnd-h2">Empezá con un mensaje</h2>
+          <a className="lnd-msj lnd-foco" href={linkWa} target="_blank" rel="noopener noreferrer" aria-label="Mandar este mensaje por WhatsApp" onClick={tocarWa}>
+            <span className="lnd-msj-tx">{mensaje}</span>
+            <span className="lnd-msj-i">
+              <svg className="lnd-msj-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12.5 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </span>
+          </a>
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="wrap">
-        <div className="frow">
-          <div className="brandmark">
-            <svg className="crest" style={{ color: 'var(--burgundy)', width: 26, height: 31 }}>
-              <use href="#crest" />
-            </svg>
-            <span><b>Club EDB</b> — una sección de Estación de Bebidas</span>
-          </div>
-          <span className="reg">Vinos de guarda · desde 2021</span>
+      {/* Pie */}
+      <footer className="lnd-pie" ref={pieRef}>
+        <div className="lnd-w lnd-pie-w">
+          <a className="lnd-marca lnd-foco" href="#" aria-label="Club EDB, inicio" onClick={e => irA(e, '')}>
+            <img className="lnd-img lnd-marca-img" src="/logo-edb-blanco.png" alt="EDB" width={66} height={22} loading="lazy" />
+            <span className="lnd-marca-i" aria-hidden="true" />
+            <span className="lnd-marca-b">Club</span>
+          </a>
+          <ul className="lnd-pie-ul">
+            <li><Link className="lnd-pie-a lnd-foco" to="/club/condiciones">Condiciones</Link></li>
+            <li><Link className="lnd-pie-a lnd-foco" to="/club/referidos">Referidos</Link></li>
+            <li><a className="lnd-pie-a lnd-foco" href="https://www.estaciondebebidas.com/" target="_blank" rel="noopener noreferrer">Tienda online</a></li>
+            <li><a className="lnd-pie-a lnd-foco" href="/#local-barracas">Locales</a></li>
+          </ul>
+          <p className="lnd-legal">Beber con moderación. Prohibida su venta a menores de 18 años.</p>
         </div>
-        <p style={{ margin: '18px 0 0' }}>
-          <Link className="ref" to="/club/referidos">Programa de referidos</Link>
-          {' · '}
-          <Link className="ref" to="/club/condiciones">Condiciones del club</Link>
-        </p>
       </footer>
+
+      {/* Botón fijo (solo celular) */}
+      <div className={`lnd-fija${fija ? ' lnd-on' : ''}`}>
+        <a className="lnd-btn lnd-pri lnd-ancho lnd-foco" href={linkWa} target="_blank" rel="noopener noreferrer" onClick={tocarWa}>Empezar por WhatsApp</a>
+      </div>
 
       {/* El video */}
       {video && (
@@ -868,5 +652,14 @@ function Selector({ modo, onModo, clase, swRef }: { modo: Modo; onModo: (m: Modo
         </button>
       ))}
     </div>
+  );
+}
+
+// el ✓ de la tabla de planes
+function Incluida() {
+  return (
+    <svg className="lnd-tp-ok" viewBox="0 0 15 12" role="img" aria-label="incluida">
+      <path d="M1.5 6.3l4 4L13.5 1.7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
