@@ -6,7 +6,7 @@ import { trackClarity, trackGA, trackPixel } from '../app/utils';
 import { club001, club001Resumen, buildResumen, type CavaResumen } from './data/cava-stats';
 import { lockScroll, unlockScroll } from './scroll-lock';
 import { BotonSesion } from './Sesion';
-import { ponerDolar, useDinero } from './montos';
+import { formatPesos, ponerDolar, useDinero } from './montos';
 import { LineaComercial } from './Dinero';
 
 const LazyClubCava = lazy(() => import('./ClubCava'));
@@ -38,10 +38,55 @@ function planLabel(total: number) {
 }
 
 
+// Precios: el sugerido de cada vino; el de socios es el 60 % (40 % de descuento) y el total, la suma de lo que se ahorra
+// precio sugerido de bodega, diciembre 2026
+const PRECIOS: { vino: string; sugerido: number }[] = [
+  { vino: 'El Enemigo Malbec', sugerido: 34500 },
+  { vino: 'Angélica Zapata Malbec', sugerido: 49900 },
+  { vino: 'Luca Malbec', sugerido: 47800 },
+  { vino: 'Salentein Numina Malbec', sugerido: 20800 },
+];
+const precioSocio = (sugerido: number) => Math.round(sugerido * 0.6);
+const AHORRO = PRECIOS.reduce((t, v) => t + v.sugerido - precioSocio(v.sugerido), 0);
+
+// La app: las pestañas y la captura de cada una (public/club/landing/pantallas/), según el formato
+const PANTALLAS: Record<Modo, { nombre: string; img: string; alt: string }[]> = {
+  vos: [
+    { nombre: 'Mi cava', img: 'micava-vos.jpg', alt: 'Mi cava en la app del club' },
+    { nombre: 'Consumos', img: 'consumos-vos.jpg', alt: 'Consumos en la app del club' },
+    { nombre: 'Compras', img: 'club.jpg', alt: 'Compras en la app del club' },
+    { nombre: 'Valor', img: 'valor-vos.jpg', alt: 'Valor de la cava en la app del club' },
+  ],
+  amigos: [
+    { nombre: 'Mi cava', img: 'micava-grupo.jpg', alt: 'Mi cava del grupo en la app del club' },
+    { nombre: 'Juntadas', img: 'juntada.jpg', alt: 'Una juntada en la app del club' },
+    { nombre: 'Compras', img: 'club.jpg', alt: 'Compras en la app del club' },
+    { nombre: 'Valor', img: 'valor-grupo.jpg', alt: 'Valor de la cava del grupo en la app del club' },
+  ],
+};
+
 export default function Club() {
   const [searchParams] = useSearchParams();
   const [modo, setModo] = useState<Modo>(() => (searchParams.get('modo') === 'amigos' ? 'amigos' : 'vos'));
   const [quieto] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  // las pestañas de la app: avanzan solas cada 4,2 s mientras el celular está a la vista; al tocar una, dejan de avanzar
+  const [tab, setTab] = useState(0);
+  const autoRef = useRef(true);
+  const telRef = useRef<HTMLDivElement>(null);
+  function cambiarModo(m: Modo) {
+    setModo(m);
+    setTab(0);
+  }
+  useEffect(() => {
+    const el = telRef.current;
+    if (quieto || !el || !('IntersectionObserver' in window)) return;
+    let enVista = false;
+    const io = new IntersectionObserver(e => { enVista = e[0].isIntersecting; }, { threshold: 0.45 });
+    io.observe(el);
+    const t = window.setInterval(() => { if (autoRef.current && enVista) setTab(i => (i + 1) % 4); }, 4200);
+    return () => { io.disconnect(); clearInterval(t); };
+  }, [quieto]);
 
   // anclas con scroll suave (sin tocar el # de la URL: el modal del tablero usa el historial)
   function irA(e: MouseEvent, id: string) {
@@ -315,13 +360,13 @@ export default function Club() {
             <a className="lnd-nav-a lnd-foco" href="#planes" onClick={e => irA(e, 'planes')}>Planes</a>
           </nav>
           <div className="lnd-der">
-            <Selector modo={modo} onModo={setModo} clase="lnd-sw-d" />
+            <Selector modo={modo} onModo={cambiarModo} clase="lnd-sw-d" />
             <a className="lnd-tienda lnd-foco" href="https://www.estaciondebebidas.com/" target="_blank" rel="noopener noreferrer">Tienda online</a>
             <BotonSesion variante="claro" />
           </div>
         </div>
         <div className="lnd-sw-barra">
-          <div className="lnd-w lnd-sw-barra-w"><Selector modo={modo} onModo={setModo} /></div>
+          <div className="lnd-w lnd-sw-barra-w"><Selector modo={modo} onModo={cambiarModo} /></div>
         </div>
       </header>
 
@@ -329,7 +374,7 @@ export default function Club() {
       <section className="lnd-sec lnd-hero">
         <div className="lnd-w lnd-hero-w">
           <div className="lnd-hero-txt">
-            <Selector modo={modo} onModo={setModo} swRef={heroSwRef} />
+            <Selector modo={modo} onModo={cambiarModo} swRef={heroSwRef} />
             <h1 className="lnd-h1">{HERO[modo].titulo}</h1>
             <p className="lnd-lead">{HERO[modo].bajada}</p>
             <div className="lnd-ctas">
@@ -347,120 +392,55 @@ export default function Club() {
         </div>
       </section>
 
-      {/* Colecciones — tablero del club */}
-      <section id="colecciones" className="wrap">
-        <div className="tab-grid">
-          <div>
-            <h2 className="sec-title">Así vas a ver tu cava</h2>
-            <p className="sec-intro">
-              Este es el tablero de Barraquitas, donde empezó todo: cada botella que guardan
-              y que consumieron. Es la misma herramienta que vas a tener vos.
-            </p>
-            <div className="tab-stats">
-              <div><div className="n">{resumen.enGuarda}</div><div className="l">botellas en guarda</div></div>
-              <div><div className="n">{resumen.abiertas}</div><div className="l">botellas abiertas</div></div>
-              <div><div className="n">{club001.desde}</div><div className="l">guardando desde</div></div>
-              <div><div className="n">{q(50)}</div><div className="l">por socio, por mes</div></div>
+      {/* Precios */}
+      <section className="lnd-sec lnd-precios" id="precios">
+        <div className="lnd-w lnd-precios-cols">
+          <h2 className="lnd-h2">Hasta 40{'\u00a0'}% de descuento en todos los vinos</h2>
+          <div className="lnd-carta" role="table" aria-label="Precio sugerido de bodega y precio para socios">
+            <div className="lnd-carta-f lnd-cab" role="row">
+              <span role="columnheader" />
+              <span role="columnheader">Sugerido de bodega</span>
+              <span role="columnheader" className="lnd-soc">Para socios</span>
             </div>
-            <div className="tab-cta">
-              <button className="btn btn-solid" type="button" onClick={openModal}>Abrir el tablero</button>
-            </div>
-          </div>
-
-          <div className="phone-wrap">
-            <div className="phone" aria-label="Así se ve el tablero en el celular">
-              <div className="screen shots">
-                <div
-                  className="slider"
-                  onTouchStart={e => { touchX0.current = e.touches[0].clientX; }}
-                  onTouchEnd={e => {
-                    if (touchX0.current === null) return;
-                    const dx = e.changedTouches[0].clientX - touchX0.current;
-                    if (Math.abs(dx) > 40) goSlide(slide + (dx < 0 ? 1 : -1));
-                    touchX0.current = null;
-                  }}
-                >
-                  <div
-                    className="slides"
-                    style={{ transform: `translateX(-${slide * 100}%)` }}
-                  >
-                    {SLIDES.map(s => (
-                      <div className="slide" key={s.alt}>
-                        {s.src
-                          ? <img src={s.src} alt={s.alt} draggable={false} />
-                          : <ResumenSlide r={resumen} label={s.alt} />}
-                      </div>
-                    ))}
-                  </div>
-                </div>
+            {PRECIOS.map(v => (
+              <div className="lnd-carta-f lnd-fila" role="row" key={v.vino}>
+                <span className="lnd-nm" role="cell">{v.vino}</span>
+                <s className="lnd-sug" role="cell">{formatPesos(v.sugerido)}</s>
+                <b className="lnd-socio" role="cell">{formatPesos(precioSocio(v.sugerido))}</b>
               </div>
-            </div>
-            <div className="dots">
-              {SLIDES.map((s, j) => (
-                <button
-                  key={j}
-                  className={`dot${slide === j ? ' on' : ''}`}
-                  aria-label={s.alt}
-                  onClick={() => goSlide(j)}
-                />
-              ))}
-            </div>
-            <p className="phone-note">Así se ve el tablero de Barraquitas.</p>
+            ))}
+          </div>
+          <div className="lnd-total">
+            <span className="lnd-total-tx">En estas cuatro<br />botellas ahorrás</span>
+            <b className="lnd-total-n">{formatPesos(AHORRO)}</b>
           </div>
         </div>
       </section>
 
-      {/* Beneficios */}
-      <section id="beneficios" className="wrap">
-        <h2 className="sec-title">Beneficios de Club EDB</h2>
-        <div className="bgroups">
-          <div className="bgroup">
-            <h3>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z" /><circle cx="8" cy="8" r="1.4" />
-              </svg>
-              Pagás menos
-            </h3>
-            <div className="bitem">
-              <b>Hasta 40% de descuento sobre sugerido de bodega</b>
-              <span>Ves el ahorro en cada botella.</span>
-            </div>
-            <div className="bitem">
-              <b>Todos los estilos y regiones</b>
-              <span>Íconos, joyitas de gama media y todas las cepas, sin importar tu presupuesto.</span>
+      {/* La app */}
+      <section className="lnd-sec lnd-app lnd-osc" id="app">
+        <div className="lnd-w lnd-app-cols">
+          <div className="lnd-izq">
+            <h2 className="lnd-h2">Toda tu colección en tu celular</h2>
+            <div className="lnd-tabs" role="tablist" aria-label="Secciones de la app">
+              {PANTALLAS[modo].map((p, i) => (
+                <button key={p.nombre} type="button" role="tab" className="lnd-tab lnd-foco" aria-selected={i === tab}
+                  onClick={() => { autoRef.current = false; setTab(i); }}>
+                  {p.nombre}
+                </button>
+              ))}
             </div>
           </div>
-          <div className="bgroup">
-            <h3>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M6 3h12M6 21h12M7 3c0 5 10 6 10 9s-10 4-10 9M17 3c0 5-10 6-10 9s10 4 10 9" />
-              </svg>
-              Añejás más
-            </h3>
-            <div className="bitem">
-              <b>Guarda profesional incluida</b>
-              <span>Cuidamos tus vinos como si fueran nuestros, sin ocupar lugar en tu casa.</span>
-            </div>
-            <div className="bitem">
-              <b>Tu cava en el celular</b>
-              <span>Qué tenés, cuánto lleva guardada cada botella, y un informe de tu colección cada año.</span>
+          <div className="lnd-tel">
+            <div className="lnd-tel-p" ref={telRef}>
+              {PANTALLAS[modo].map((p, i) => (
+                <img key={modo + p.img} className={`lnd-img lnd-scr${i === tab ? '' : ' lnd-scr-off'}`} src={`/club/landing/pantallas/${p.img}`}
+                  alt={p.alt} aria-hidden={i !== tab} width={780} height={1382} loading="lazy" />
+              ))}
             </div>
           </div>
-          <div className="bgroup">
-            <h3>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M7 3h10c0 5-1.5 8-5 8S7 8 7 3zM12 11v9M8 21h8" />
-              </svg>
-              Tomás mejor
-            </h3>
-            <div className="bitem">
-              <b>Tu colección arranca con años encima</b>
-              <span>Desde el primer mes te asignamos botellas añejadas.</span>
-            </div>
-            <div className="bitem">
-              <b>Aprendemos tu gusto</b>
-              <span>Puntuás lo que abrís y afinamos lo que te asignamos.</span>
-            </div>
+          <div className="lnd-app-pie">
+            <button className="lnd-btn lnd-linea lnd-foco" type="button" onClick={openModal}>Explorá una cava real</button>
           </div>
         </div>
       </section>
