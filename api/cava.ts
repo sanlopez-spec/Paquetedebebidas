@@ -297,7 +297,9 @@ export async function servir(req: any, res: any, forzada: CavaForzada | null) {
     //    andando: lo único que se pierde son las fotos.
     const botFields = Object.values(F);
     const consFields = Object.values(FC);
-    const [allBotRecs, allConsRecs, todasJuntadas, cepaRecs] = await Promise.all([
+    // La cuota por socio del mes (sólo grupales) se lee a la vez; si falla, la ficha muestra sólo los miembros.
+    const esGrupal = cfgCava ? cfgCava.tipo === 'grupo' : true;
+    const [allBotRecs, allConsRecs, todasJuntadas, cepaRecs, cuotaSocio] = await Promise.all([
       fetchAll(TBL_BOT, botFields, {}, token),
       fetchAll(TBL_CONS, consFields, {}, token),
       fetchAll(TBL_JUNT, Object.values(FJ), {}, token).catch((e: unknown) => {
@@ -306,6 +308,9 @@ export async function servir(req: any, res: any, forzada: CavaForzada | null) {
       }),
       // Cepas (una fila por uva) — se indexa por nombre normalizado
       fetchAll(TBL_CEPA, Object.values(FU), {}, token),
+      esGrupal
+        ? import('./_lib/cuota-socio.js').then(m => m.leerCuotaSocio(CAVA_ID)).catch((e: unknown) => { console.warn('[api/cava] cuota por socio:', String(e).slice(0, 160)); return null; })
+        : Promise.resolve(null),
     ]);
     const botRecs = allBotRecs.filter((r: any) => {
       const cavas = r.fields[F.cava] as string[] | undefined;
@@ -1296,11 +1301,13 @@ export async function servir(req: any, res: any, forzada: CavaForzada | null) {
     const wineList = wines.map(({ cantComp: _a, fechaIngTs: _b, _provincia: _c, _linea: _d, _origen: _e, ...w }) => w);
 
     // 9. Response
-    // Configuración de la cava. Sin dinero: la cuota mensual vive en Airtable y sólo sale por /api/montos.
-    const configCava = cfgCava ?? {
+    // Configuración de la cava. En las grupales suma `cuotaSocio`: la cuota de cada socio en el mes en curso (la misma cuenta que la línea de
+    // Cuotas de /api/montos, api/_lib/cuota-socio.ts). Es lo único de dinero que viaja acá, junto con `dolar`; la deuda, los pagos y la guarda no.
+    const base0 = cfgCava ?? {
       nombre: 'Barraquitas', alias: '', tipo: 'grupo',
       fundado: 2021, miembros: 7,
     };
+    const configCava = cuotaSocio ? { ...base0, cuotaSocio } : base0;
 
     const body = {
       // `config` es el nombre canónico; `perfiles` queda para no romper nada.
@@ -1373,8 +1380,9 @@ export async function servir(req: any, res: any, forzada: CavaForzada | null) {
       landing: { enGuarda: totalEnGuarda, abiertas: consTotal },
     };
 
-    // Cotización pública del dólar oficial del mes (para mostrar la cuota en pesos). Es la ÚNICA cifra de dinero que sale de acá:
-    // ningún costo, sugerido, valor, deuda ni cuota pagada. Si falla, la página muestra dólares.
+    // Cotización pública del dólar oficial del mes (para mostrar la cuota en pesos). Con config.cuotaSocio (la cuota por socio del mes en
+    // curso, sólo grupales), son las dos únicas cifras de dinero que salen de acá: ningún costo, sugerido, valor, deuda, pago ni guarda.
+    // Si falla, la página muestra dólares.
     const dolar = await import('./_lib/dolar.js').then(m => m.getDolarDelMes()).catch(() => null);
 
     res.setHeader('Cache-Control', CAVA_ID === CAVA_001 ? 'public, s-maxage=300, stale-while-revalidate=3600' : 'private, no-store');

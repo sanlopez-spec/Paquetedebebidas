@@ -5,9 +5,7 @@
       "alias": "",
       "tipo": "grupo",
       "fundado": 2021,
-      "miembros": 7,
-      "cuotaMensual": 50,
-      "cuotaMoneda": "USD"
+      "miembros": 7
     },
     "individual": {
       "nombre": "Cartera de Santiago",

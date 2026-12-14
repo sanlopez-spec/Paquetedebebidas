@@ -1,5 +1,5 @@
 // Montos de una cava, sólo para socios: /api/montos?cava=<id de la cava>
-// Aparte de api/cava.ts, que sigue sin ningún dato de dinero. Pide sesión y que la persona sea
+// Aparte de api/cava.ts, que sólo trae el dólar y la cuota por socio del mes (config.cuotaSocio). Pide sesión y que la persona sea
 // miembro de esa cava (o admin). Devuelve por botella (etiqueta) y en total:
 // Los cuatro se calculan sobre las mismas botellas: las que siguen en guarda (así se pueden comparar).
 //   pagaste       lo pagado (Pagado USD × botellas en guarda)
@@ -8,7 +8,7 @@
 //   sumaGuarda    revalorización por la guarda (Ganancia estiba USD × botellas en guarda)
 // En una cava grupal, `tuParte` es el total dividido la cantidad de miembros.
 // `consumos`: lo abierto, uno por consumo, con su precio sugerido y su costo (para la tarjeta "Valor" del informe de Consumos).
-// Es plata: sale sólo de acá (con sesión de socio de la cava o Admin), nunca de api/cava.ts.
+// Es plata: sale de acá (con sesión de socio de la cava o Admin). api/cava.ts sólo suma la cuota por socio del mes en curso (config.cuotaSocio).
 import { hoyAR } from './_lib/hoy.js';
 import { handlerCavaClub } from './_lib/cava-club.js';
 import { handlerTuPlan } from './_lib/tu-plan.js';

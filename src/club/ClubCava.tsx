@@ -54,8 +54,8 @@ interface ConsYear { n: number; juntadas: number; wines: ConsWine[]; }
 interface ConsData { total: number; juntadas: number; byYear: Record<string, ConsYear>; }
 interface Perfil {
   nombre: string; alias: string; tipo: string; fundado: number; miembros: number;
-  // cuota del club (lo que pone cada miembro por mes), no valor de botellas
-  cuotaMensual?: number; cuotaMoneda?: string;
+  // la cuota de cada socio en el mes en curso (sólo grupales, la trae /api/cava): la misma cuenta que la línea de Cuotas de Compras
+  cuotaSocio?: { mes: string; monto: number; enUsd: boolean };
 }
 interface CavaData {
   perfiles: { grupal: Perfil; individual: Perfil };
@@ -2700,9 +2700,8 @@ export default function ClubCava() {
   // La configuración de la cava sale de la API cuando está; si no, del JSON.
   const apiConfig = apiData?.config ?? apiData?.perfiles?.grupal;
   const profile: Perfil = (cava === 'grupal' && apiConfig) ? apiConfig : CAVA.perfiles[cava];
-  // La cuota del grupo no viaja en la API: sale del perfil, y para la cava pública (#001) del JSON. En otra cava no se muestra.
-  const perfilCuota = profile.cuotaMensual ? profile : (cava === 'grupal' && !cavaPedida ? CAVA.perfiles.grupal : null);
-  const cuotaFicha = perfilCuota?.cuotaMensual ? { monto: perfilCuota.cuotaMensual, moneda: perfilCuota.cuotaMoneda ?? 'USD' } : null;
+  // La cuota de cada socio en el mes viene de la API (config.cuotaSocio, sólo grupales). Sin API o sin cuota, la ficha muestra sólo los miembros.
+  const cuotaFicha = cava === 'grupal' && apiConfig?.cuotaSocio ? apiConfig.cuotaSocio : null;
   const apiStats: ApiStats | undefined = cava === 'grupal' ? apiData?.stats : undefined;
 
   // ── sección Cepas: mosaico + ficha ──
@@ -3255,7 +3254,6 @@ export default function ClubCava() {
     return g;
   }, [apiStats, apiData, cava, primeraEntrada]);
 
-  const dinero = useDinero();   // la cuota de la ficha del grupo: modo comercial, siempre en pesos
   const valoresBotella = useMemo(() => {
     if (montos.estado !== 'listo') return undefined;
     // en USD: la ficha los formatea con el botón $ | USD
@@ -3393,10 +3391,10 @@ export default function ClubCava() {
                         <span className="pf-miembros-n">{fmtN(profile.miembros)} {plural(profile.miembros, 'miembro', 'miembros')}</span>
                       </div>
                     )}
-                    {/* la cuota se define en USD y se muestra en pesos al dólar del mes (lo trae /api/cava); mientras carga no se muestra */}
+                    {/* la cuota real de cada socio en el mes (la misma de Cuotas en Compras, la trae /api/cava); mientras carga no se muestra */}
                     {cuotaFicha && apiEstado !== 'cargando' && (
                       <div className="pf-cuota" data-ficha="cuota">
-                        <b>{cuotaFicha.moneda === 'USD' ? dinero.cuota(cuotaFicha.monto) : `${cuotaFicha.moneda} ${fmtN(cuotaFicha.monto)}`}</b>
+                        <b>{formatPesos(cuotaFicha.monto, cuotaFicha.enUsd)}</b>
                         <span>{esGrupo ? ' /mes c/u' : ' /mes'}</span>
                       </div>
                     )}
