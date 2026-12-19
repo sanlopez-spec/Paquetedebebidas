@@ -8,9 +8,10 @@
 // Chequeos:
 //   1. computadora (1100 × 700, 1280 × 632, 1366 × 657, 1440 × 800, 1920 × 969): una sola pantalla, las cuatro baldosas a la vista
 //      y la fila de botellas de 70 px o más;
-//   2. celular (390 × 664, 360 × 672, 430 × 739 en Chromium y en el Safari de iPhone): sin scroll; 375 × 548 puede bajar, nunca
-//      de costado;
-//   3. títulos, los tres renglones del club, los renglones de Locales y el pie, sin partirse, cortarse ni pisarse;
+//   2. celular (390 × 664, 360 × 672, 430 × 739 en Chromium y en el Safari de iPhone): sin scroll y los cuatro mosaicos enteros
+//      a la vista, con el rótulo de EDB Box; 375 × 548 puede bajar, nunca de costado;
+//   3. títulos, los tres renglones del club, los renglones de Locales, el rótulo de EDB Box, Degustaciones y el pie, sin partirse,
+//      cortarse ni pisarse;
 //   4. abierto/cerrado con ?ahora=, también en las fiestas (24 y 31/12 de 10 a 19; 25/12 y 1/1 cerrado); los días especiales
 //      en /locales; y las excepciones directo sobre src/comun/horarios.ts;
 //   5. el botón de PedidosYa: solo con link y con el local abierto;
@@ -19,8 +20,16 @@
 //   8. /locales con las secciones nuevas, los links viejos /#local-… y el link "Locales" del club;
 //   9. la medición: home_vista, home_clic y home_busqueda;
 //  10. letra mínima: en computadora (1280 × 632, 1366 × 657, 1100 × 700), 12 px salvo "Desde 2013" y el pie (10), "Degustaciones"
-//      (10,5), "Nuevo" y el envío gratis (11); en el celular (390 × 664, 360 × 672), 10 px;
-//  11. tablet apaisada (1024 × 768): la versión de celular, sin scroll.
+//      (10,5), "Nuevo" y el envío gratis (11); en el celular (390 × 664, 360 × 672, 430 × 739), 10 px;
+//  11. tablet apaisada (1024 × 768): la versión de celular (sin botellas ni píldora de estado, Degustaciones al lado de Locales),
+//      sin scroll;
+//  12. un mosaico, un destino (1366 × 657 y 390 × 664): grilla de puntos cada 6 px sobre cada mosaico; Club, Locales y
+//      Degustaciones llevan a su destino en el 100 %; en Tienda nada queda sin respuesta salvo los huecos de los carruseles; el
+//      centro de cada flecha cae sobre el link de su mosaico; un clic (y un toque) real en la foto de Locales abre /locales;
+//  13. el celular en mosaico (390 × 664, 360 × 672, 430 × 739): Locales y Degustaciones a la par, las tres flechas iguales, tres
+//      tarjetas enteras a 390, "Desde" en el celular y "Comienzan en" en computadora, el punto de cada local y PedidosYa en el
+//      renglón del nombre;
+//  14. arrastre: a 390 × 664, un gesto táctil que empieza en un hueco mueve el carrusel de box y el de categorías.
 // El iPhone usa WebKit de Playwright; si este equipo no lo tiene, ese tramo corre con el iPhone 13 emulado en Chromium y lo avisa.
 import { chromium, devices } from 'playwright';
 import http from 'http';
@@ -103,10 +112,15 @@ async function abrir(ruta, ancho = 1440, alto = 800, extra = {}) {
 }
 const textos = (page, sel) => page.$$eval(sel, els => els.map(e => (e.textContent ?? '').replace(/\s+/g, ' ').trim()));
 const LAYOUT = {
-  enUnaLinea: '.hm-titulo, .hm-club-lista li > span, .hm-renglones > strong, .hm-renglones > span, .hm-pie h1, .hm-pie > span, .hm-pildora, .hm-chip, .hm-estado > span, .hm-desde, .hm-nuevo, .hm-avisame, .hm-degu-chico',
-  sinRecortar: '.hm-titulo, .hm-club-lista li, .hm-degu-fecha, .hm-renglones > span, .hm-pie > *',
-  sinPisar: ['.hm-cab > *', '.hm-tienda > :not(.hm-go)', '.hm-club-txt > *', '.hm-locales > .hm-estado, .hm-locales > .hm-titulo, .hm-locales > .hm-renglones', '.hm-renglones > *', '.hm-degu-txt > *', '.hm-pie > *'],
+  enUnaLinea: '.hm-titulo, .hm-club-lista li > span, .hm-renglones > strong, .hm-renglones > span, .hm-pie h1, .hm-pie > span, .hm-pildora, .hm-chip, .hm-estado > span, .hm-desde, .hm-nuevo, .hm-avisame, .hm-degu-chico, .hm-envio, .hm-boxes-cab p, .hm-ver-todas, .hm-degu h2',
+  sinRecortar: '.hm-titulo, .hm-club-lista li, .hm-degu-fecha, .hm-renglones > span, .hm-pie > *, .hm-boxes-cab p, .hm-degu h2',
+  sinPisar: ['.hm-cab > *', '.hm-tienda > :not(.hm-go)', '.hm-boxes-cab > *', '.hm-club-txt > *', '.hm-locales > .hm-estado, .hm-locales > .hm-titulo, .hm-locales > .hm-renglones', '.hm-renglones > *', '.hm-degu > *', '.hm-degu-txt > *', '.hm-pie > *'],
 };
+// los cuatro mosaicos enteros dentro de la pantalla
+const mosaicosALaVista = page => page.evaluate(() => ['.hm-tienda', '.hm-club', '.hm-locales', '.hm-degu'].filter(sel => {
+  const b = document.querySelector(sel)?.getBoundingClientRect();
+  return !!b && b.width > 50 && b.height > 50 && b.top >= 0 && b.left >= 0 && b.bottom <= innerHeight + 0.5 && b.right <= innerWidth + 0.5;
+}).length);
 
 try {
   // 1. computadora: una sola pantalla
@@ -131,15 +145,21 @@ try {
     check('1. computadora: una pantalla, las cuatro baldosas a la vista y la fila de botellas de 70 px o más', malas.length === 0, malas.join(' · '));
   }
 
-  // 2. celular: sin scroll (375 × 548 puede bajar, nunca de costado)
+  // 2. celular: sin scroll y los cuatro mosaicos a la vista (375 × 548 puede bajar, nunca de costado)
   {
     const malas = [];
-    const medir = page => page.evaluate(() => ({ alto: document.documentElement.scrollHeight, ancho: document.documentElement.scrollWidth, iw: innerWidth, ih: innerHeight }));
+    const medir = async page => ({
+      ...await page.evaluate(() => {
+        const cab = document.querySelector('.hm-boxes-cab')?.getBoundingClientRect();
+        return { alto: document.documentElement.scrollHeight, ancho: document.documentElement.scrollWidth, iw: innerWidth, ih: innerHeight, rotuloBox: !!cab && cab.height > 0 && cab.bottom <= innerHeight };
+      }),
+      mosaicos: await mosaicosALaVista(page),
+    });
+    const mal = (r, corto = false) => r.ancho > r.iw || (!corto && (r.alto > r.ih || r.mosaicos !== 4 || !r.rotuloBox));
     for (const [w, h] of [...CELULAR, [375, 548]]) {
       const { ctx, page } = await abrir('/', w, h);
       const r = await medir(page);
-      const corto = w === 375;
-      if (r.ancho > r.iw || (!corto && r.alto > r.ih)) malas.push(`Chromium ${w}×${h} ${JSON.stringify(r)}`);
+      if (mal(r, w === 375)) malas.push(`Chromium ${w}×${h} ${JSON.stringify(r)}`);
       await ctx.close();
     }
     let iphone = 'Safari de iPhone 13';
@@ -150,18 +170,19 @@ try {
         const page = await ctx.newPage();
         await page.goto(BASE + '/', { waitUntil: 'networkidle' });
         await page.waitForSelector('.hm-cab');
+        await page.evaluate(() => document.fonts.ready);
         const r = await medir(page);
-        if (r.alto > r.ih || r.ancho > r.iw) malas.push(`iPhone ${JSON.stringify(r)}`);
+        if (mal(r)) malas.push(`iPhone ${JSON.stringify(r)}`);
       } finally { await wk.close(); }
     } catch (e) {
       if (!/Executable doesn't exist|browserType\.launch/i.test(String(e?.message))) throw e;
       iphone = 'iPhone 13 emulado en Chromium (este equipo no tiene WebKit)';
       const { ctx, page } = await abrir('/', 390, 664, devices['iPhone 13']);
       const r = await medir(page);
-      if (r.alto > r.ih || r.ancho > r.iw) malas.push(`iPhone emulado ${JSON.stringify(r)}`);
+      if (mal(r)) malas.push(`iPhone emulado ${JSON.stringify(r)}`);
       await ctx.close();
     }
-    check(`2. celular: sin scroll en 390 × 664, 360 × 672, 430 × 739 y ${iphone}; 375 × 548 sin scroll de costado`, malas.length === 0, malas.join(' · '));
+    check(`2. celular: sin scroll y los cuatro mosaicos a la vista (con el rótulo de EDB Box) en 390 × 664, 360 × 672, 430 × 739 y ${iphone}; 375 × 548 sin scroll de costado`, malas.length === 0, malas.join(' · '));
   }
 
   // 3. nada partido, cortado ni pisado
@@ -173,7 +194,7 @@ try {
       if (!sinInfracciones(r)) malas.push(`${w}×${h} ${ahora}: ${textoInfracciones(r)}`);
       await ctx.close();
     }
-    check('3. títulos, los tres renglones del club, Locales y el pie: sin partirse, cortarse ni pisarse', malas.length === 0, malas.slice(0, 4).join(' · '));
+    check('3. títulos, los tres renglones del club, Locales, el rótulo de EDB Box, Degustaciones y el pie: sin partirse, cortarse ni pisarse', malas.length === 0, malas.slice(0, 4).join(' · '));
   }
 
   // 4. abierto / cerrado
@@ -285,8 +306,8 @@ try {
       const a = sel => [...document.querySelectorAll(sel)].map(e => ({ href: e.getAttribute('href'), abs: e.href, target: e.target, rel: e.rel, texto: e.textContent.trim() }));
       return {
         titulo: a('.hm-tienda .hm-cover')[0], categorias: a('.hm-chip'), boxes: a('.hm-box'), botellas: a('.hm-botella'),
-        todas: a('.hm-ver-todas, .hm-box-todas'), club: a('.hm-club .hm-cover')[0], locales: a('.hm-locales .hm-cover')[0],
-        avisame: a('.hm-avisame, .hm-degu-barra'), instagram: a('.hm-pildora')[0], whatsapp: a('.hm-pildora-negra')[0],
+        todas: a('.hm-ver-todas'), club: a('.hm-club .hm-cover')[0], locales: a('.hm-locales .hm-cover')[0],
+        avisame: a('.hm-avisame'), instagram: a('.hm-pildora')[0], whatsapp: a('.hm-pildora-negra')[0],
       };
     });
     const misma = x => !x.target;
@@ -295,12 +316,12 @@ try {
       && l.categorias.length === 6 && l.categorias.every(c => conUtm(c.abs, `/${c.texto.toLowerCase()}/`) && misma(c))
       && l.boxes.length > 0 && l.boxes.every(b => conUtm(b.abs) && /^\/productos\/box-[a-z0-9-]+\/$/.test(new URL(b.abs).pathname) && misma(b))
       && l.botellas.length === 9 && l.botellas.every(b => conUtm(b.abs) && new URL(b.abs).pathname === '/search/' && !!new URL(b.abs).searchParams.get('q') && misma(b))
-      && l.todas.length === 2 && l.todas.every(t => conUtm(t.abs, '/regalos/edb-box1/') && misma(t));
+      && l.todas.length === 1 && l.todas.every(t => conUtm(t.abs, '/regalos/edb-box1/') && misma(t));
     check('6a. tienda: título, las seis categorías, las box, las botellas y "Ver todas" van a www.estaciondebebidas.com con las tres UTM, en la misma pestaña',
       tienda, JSON.stringify({ titulo: l.titulo, categorias: l.categorias.map(c => c.abs), boxes: l.boxes.slice(0, 2), botellas: l.botellas.slice(0, 2), todas: l.todas }));
     const msj = encodeURIComponent('Hola, quiero que me avisen cuando empiecen las degustaciones.');
     check('6b. Club EDB → /club; Locales → /locales; Avisame → WhatsApp de la tienda con el mensaje; Instagram y WhatsApp en pestaña nueva',
-      l.club.href === '/club' && l.locales.href === '/locales' && l.avisame.length === 2
+      l.club.href === '/club' && l.locales.href === '/locales' && l.avisame.length === 1
       && l.avisame.every(a => a.href === `https://wa.me/5491128833566?text=${msj}` && nueva(a))
       && l.instagram.href === 'https://www.instagram.com/estaciondebebidas/' && nueva(l.instagram)
       && l.whatsapp.href === 'https://wa.me/5491128833566' && nueva(l.whatsapp),
@@ -404,7 +425,7 @@ try {
     const malas = [];
     const EXCEPCIONES = [['.hm-desde, .hm-pie', 10], ['.hm-degu h2', 10.5], ['.hm-nuevo, .hm-envio', 11]];
     pedidosYaDePrueba = true;
-    for (const [w, h, piso] of [[1280, 632, 12], [1366, 657, 12], [1100, 700, 12], [390, 664, 10], [360, 672, 10]]) {
+    for (const [w, h, piso] of [[1280, 632, 12], [1366, 657, 12], [1100, 700, 12], [390, 664, 10], [360, 672, 10], [430, 739, 10]]) {
       const { ctx, page } = await abrir('/?ahora=2026-12-17T19:30', w, h);
       const chicas = await page.evaluate(({ piso, excepciones }) => {
         const fuera = [];
@@ -431,14 +452,207 @@ try {
   // 11. tablet apaisada: la versión de celular
   {
     const { ctx, page } = await abrir('/', 1024, 768);
-    const r = await page.evaluate(() => ({
-      botellas: getComputedStyle(document.querySelector('.hm-botellas')).display,
-      barra: getComputedStyle(document.querySelector('.hm-degu-barra')).display,
-      alto: document.documentElement.scrollHeight, ancho: document.documentElement.scrollWidth, iw: innerWidth, ih: innerHeight,
-    }));
+    const r = await page.evaluate(() => {
+      const loc = document.querySelector('.hm-locales').getBoundingClientRect(), degu = document.querySelector('.hm-degu').getBoundingClientRect();
+      return {
+        botellas: getComputedStyle(document.querySelector('.hm-botellas')).display,
+        estado: getComputedStyle(document.querySelector('.hm-estado')).display,
+        deguAlLado: Math.abs(loc.top - degu.top) <= 0.5 && degu.left >= loc.right,
+        alto: document.documentElement.scrollHeight, ancho: document.documentElement.scrollWidth, iw: innerWidth, ih: innerHeight,
+      };
+    });
     await ctx.close();
-    check('11. tablet apaisada (1024 × 768): versión de celular (sin botellas, con la barra de Degustaciones) y sin scroll',
-      r.botellas === 'none' && r.barra !== 'none' && r.alto <= r.ih && r.ancho <= r.iw, JSON.stringify(r));
+    check('11. tablet apaisada (1024 × 768): versión de celular (sin botellas ni píldora de estado, Degustaciones al lado de Locales) y sin scroll',
+      r.botellas === 'none' && r.estado === 'none' && r.deguAlLado && r.alto <= r.ih && r.ancho <= r.iw, JSON.stringify(r));
+  }
+
+  // 12. un mosaico, un destino. Se mide con los locales cerrados, para que un link de PedidosYa cargado en locales.ts no cuente
+  //     como un punto que no lleva a /locales (el botón solo aparece con el local abierto).
+  {
+    const grilla = page => page.evaluate(() => {
+      const adentro = (x, y, b, r) => {   // dentro del rectángulo redondeado
+        const cx = Math.min(Math.max(x, b.left + r), b.right - r), cy = Math.min(Math.max(y, b.top + r), b.bottom - r);
+        return (x - cx) ** 2 + (y - cy) ** 2 <= (r - 1) ** 2;
+      };
+      const carruseles = innerWidth < 1100 ? '.hm-pista, .hm-chips' : '.hm-pista';   // se arrastran: capturan el toque en sus huecos
+      const out = {};
+      for (const sel of ['.hm-tienda', '.hm-club', '.hm-locales', '.hm-degu']) {
+        const t = document.querySelector(sel), b = t.getBoundingClientRect(), destino = t.querySelector('.hm-cover');
+        const radio = parseFloat(getComputedStyle(t).borderTopLeftRadius) || 0;
+        let puntos = 0, alDestino = 0, enCarrusel = 0; const mudos = [];
+        for (let y = b.top + 3; y < b.bottom - 1; y += 6) for (let x = b.left + 3; x < b.right - 1; x += 6) {
+          if (y >= innerHeight || x >= innerWidth || !adentro(x, y, b, radio)) continue;
+          puntos++;
+          const e = document.elementFromPoint(x, y), c = e?.closest('a, button, input');
+          if (c === destino) alDestino++;
+          else if (c && t.contains(c)) continue;                              // un control propio (buscador, categoría, box, botella)
+          else if (e?.closest(carruseles) && t.contains(e)) enCarrusel++;
+          else mudos.push(`${Math.round(x - b.left)},${Math.round(y - b.top)}:${e?.className || e?.tagName || '-'}`);
+        }
+        const go = t.querySelector('.hm-go');
+        let flecha = null;
+        if (go && getComputedStyle(go).display !== 'none') {
+          const g = go.getBoundingClientRect();
+          flecha = document.elementFromPoint(g.left + g.width / 2, g.top + g.height / 2)?.closest('a') === destino;
+        }
+        out[sel] = { puntos, alDestino, enCarrusel, mudos: mudos.length, ejemplos: mudos.slice(0, 3), flecha };
+      }
+      return out;
+    });
+    const evaluar = r => {
+      const malas = [];
+      for (const sel of ['.hm-club', '.hm-locales', '.hm-degu']) if (r[sel].alDestino !== r[sel].puntos) malas.push(`${sel}: ${r[sel].alDestino}/${r[sel].puntos} al destino`);
+      for (const sel of ['.hm-tienda', '.hm-club', '.hm-locales', '.hm-degu']) if (r[sel].mudos) malas.push(`${sel}: ${r[sel].mudos} puntos sin respuesta (${r[sel].ejemplos.join(', ')})`);
+      for (const sel of ['.hm-tienda', '.hm-club', '.hm-locales']) if (r[sel].flecha !== true) malas.push(`${sel}: el centro de la flecha no cae sobre el link`);
+      return malas;
+    };
+    for (const [etiqueta, w, h] of [['12a. computadora (1366 × 657)', 1366, 657], ['12b. celular (390 × 664)', 390, 664]]) {
+      const { ctx, page } = await abrir('/?ahora=2026-12-21T08:00', w, h);
+      const r = await grilla(page);
+      await ctx.close();
+      const malas = evaluar(r);
+      const t = r['.hm-tienda'];
+      check(`${etiqueta}: Club, Locales y Degustaciones llevan a su destino en el 100 % de los puntos; en Tienda, sin respuesta solo los huecos de los carruseles (${String(Math.round(1000 * t.enCarrusel / t.puntos) / 10).replace('.', ',')} %); las flechas, sobre el link`,
+        malas.length === 0, malas.join(' · '));
+    }
+    // un clic real (computadora) y un toque real (celular) en el medio de la foto de Locales
+    const llega = [];
+    let siempre = true;
+    for (const [w, h] of [[1366, 657], [390, 664]]) {
+      const { ctx, page } = await abrir('/?ahora=2026-12-21T08:00', w, h);
+      const { x, y } = await page.evaluate(() => {
+        const f = document.querySelector('.hm-locales .hm-foto').getBoundingClientRect(), t = document.querySelector('.hm-locales').getBoundingClientRect();
+        const izq = Math.max(f.left, t.left), der = Math.min(f.right, t.right), arr = Math.max(f.top, t.top), aba = Math.min(f.bottom, t.bottom);
+        return { x: (izq + der) / 2, y: (arr + aba) / 2 };
+      });
+      const fue = await Promise.all([
+        page.waitForURL(BASE + '/locales', { timeout: 5000 }).then(() => true, () => false),
+        w < 1100 ? page.touchscreen.tap(x, y) : page.mouse.click(x, y),
+      ]).then(([ok]) => ok);
+      llega.push(`${w}×${h} ${w < 1100 ? 'toque' : 'clic'} en (${Math.round(x)}, ${Math.round(y)}): ${fue ? '/locales' : page.url()}`);
+      siempre &&= fue;
+      await ctx.close();
+    }
+    check('12c. un clic real en el medio de la foto de Locales (y un toque en el celular) abre /locales', siempre, llega.join(' · '));
+  }
+
+  // 13. el celular en mosaico
+  {
+    const malas = [];
+    const forma = page => page.evaluate(() => {
+      const rc = s => document.querySelector(s).getBoundingClientRect();
+      const loc = rc('.hm-locales'), degu = rc('.hm-degu'), tienda = rc('.hm-tienda');
+      const flechas = ['.hm-tienda', '.hm-club', '.hm-locales'].map(s => {
+        const t = rc(s), g = rc(`${s} .hm-go`);
+        return { ancho: g.width, alto: g.height, arriba: g.top - t.top, derecha: t.right - g.right };
+      });
+      const iguales = flechas.every(f => ['ancho', 'alto', 'arriba', 'derecha'].every(k => Math.abs(f[k] - flechas[0][k]) <= 0.5));
+      const enteras = [...document.querySelectorAll('.hm-box')].map(e => e.getBoundingClientRect())
+        .filter(c => c.width > 0 && c.left >= tienda.left - 0.5 && c.right <= tienda.right + 0.5 && c.top >= 0 && c.bottom <= innerHeight + 0.5).length;
+      const r1 = v => Math.round(v * 10) / 10;
+      return {
+        aLaPar: Math.abs(loc.top - degu.top) <= 0.5 && loc.right <= degu.left,
+        barra: !!document.querySelector('.hm-degu-barra'), boxTodas: !!document.querySelector('.hm-box-todas'),
+        iguales, flechas: flechas.map(f => `${r1(f.ancho)}×${r1(f.alto)} a ${r1(f.arriba)}/${r1(f.derecha)}`).join(' '),
+        enteras, chico: document.querySelector('.hm-degu-chico').innerText.trim(),
+      };
+    });
+    for (const [w, h] of CELULAR) {
+      const { ctx, page } = await abrir('/', w, h);
+      const r = await forma(page);
+      await ctx.close();
+      if (!r.aLaPar || r.barra || r.boxTodas || !r.iguales || r.chico !== 'Desde' || (w === 390 && r.enteras !== 3)) malas.push(`${w}×${h} ${JSON.stringify(r)}`);
+    }
+    {
+      const { ctx, page } = await abrir('/', 1366, 657);
+      const chico = await page.$eval('.hm-degu-chico', e => e.innerText.trim());
+      await ctx.close();
+      if (chico !== 'Comienzan en') malas.push(`1366×657: "${chico}"`);
+    }
+    check('13a. celular: Locales y Degustaciones a la par (Locales a la izquierda), sin barra de Degustaciones ni "Ver todas" aparte, las tres flechas iguales y a la misma distancia del borde, tres tarjetas enteras a 390 × 664; "Desde" en el celular y "Comienzan en" en computadora',
+      malas.length === 0, malas.join(' · '));
+
+    // el punto de cada local (verde abierto, gris cerrado) y su estado, sin salirse del mosaico
+    const COLOR = { si: 'rgb(91, 227, 140)', no: 'rgb(184, 175, 165)' };
+    const PUNTOS = [
+      ['2026-12-19T16:29', 'Barracas si abierto hasta las 22|Flores si abierto hasta las 22'],
+      ['2026-12-24T19:30', 'Barracas no abre el sábado a las 10|Flores no abre el sábado a las 10'],
+      ['2026-12-20T12:00', 'Barracas si abierto hasta las 20|Flores no abre mañana a las 12'],
+    ];
+    const renglones = page => page.evaluate(() => {
+      const t = document.querySelector('.hm-locales').getBoundingClientRect();
+      const adentro = [...document.querySelectorAll('.hm-renglones > *')].every(e => {
+        const r = e.getBoundingClientRect();
+        return !r.width || (r.left >= t.left - 0.5 && r.right <= t.right + 0.5 && r.bottom <= t.bottom + 0.5 && e.scrollWidth <= e.clientWidth + 1);
+      });
+      return {
+        filas: [...document.querySelectorAll('.hm-renglones > strong')].map(s => {
+          const p = getComputedStyle(s, '::before');
+          return { texto: `${s.textContent} ${s.dataset.abierto} ${s.nextElementSibling.textContent}`, color: p.backgroundColor, ancho: parseFloat(p.width) || 0, abierto: s.dataset.abierto };
+        }),
+        adentro, desborda: document.documentElement.scrollWidth > innerWidth,
+      };
+    });
+    const malasPuntos = [];
+    for (const [w, h] of CELULAR) for (const [ahora, esperado] of PUNTOS) {
+      const { ctx, page } = await abrir(`/?ahora=${ahora}`, w, h);
+      const r = await renglones(page);
+      await ctx.close();
+      if (r.filas.map(f => f.texto).join('|') !== esperado || !r.filas.every(f => f.color === COLOR[f.abierto] && f.ancho > 0) || !r.adentro || r.desborda)
+        malasPuntos.push(`${w}×${h} ${ahora}: ${JSON.stringify(r)}`);
+    }
+    check('13b. celular: el punto de cada local, verde abierto y gris cerrado, con su estado y sin salirse del mosaico (19/12 16:29, 24/12 19:30 y 20/12 12:00)',
+      malasPuntos.length === 0, malasPuntos.join(' · '));
+
+    // PedidosYa de prueba: en el renglón del nombre, a la derecha, dentro del mosaico
+    const malasPy = [];
+    pedidosYaDePrueba = true;
+    for (const [w, h] of CELULAR) {
+      const { ctx, page } = await abrir('/?ahora=2026-12-19T16:29', w, h);
+      const r = await page.evaluate(() => {
+        const t = document.querySelector('.hm-locales').getBoundingClientRect();
+        return {
+          botones: [...document.querySelectorAll('.hm-py')].map(b => {
+            const p = b.getBoundingClientRect(), n = b.closest('.hm-py-lugar').previousElementSibling.previousElementSibling.getBoundingClientRect();
+            return {
+              enRenglon: Math.abs((p.top + p.bottom) / 2 - (n.top + n.bottom) / 2) <= 1.5 && p.left >= n.right,
+              adentro: p.left >= t.left && p.right <= t.right && p.top >= t.top && p.bottom <= t.bottom,
+            };
+          }),
+          desborda: document.documentElement.scrollWidth > innerWidth,
+        };
+      });
+      await ctx.close();
+      if (r.botones.length !== 2 || !r.botones.every(b => b.enRenglon && b.adentro) || r.desborda) malasPy.push(`${w}×${h} ${JSON.stringify(r)}`);
+    }
+    pedidosYaDePrueba = false;
+    check('13c. celular, con PedidosYa de prueba: el botón va en el renglón del nombre, a la derecha y dentro del mosaico', malasPy.length === 0, malasPy.join(' · '));
+  }
+
+  // 14. arrastre: un gesto táctil que empieza en un hueco (no sobre una tarjeta ni una categoría) mueve el carrusel
+  {
+    const { ctx, page } = await abrir('/', 390, 664);
+    const cdp = await ctx.newCDPSession(page);
+    const r = {};
+    for (const [cont, hijo] of [['.hm-pista', '.hm-box'], ['.hm-chips', '.hm-chip']]) {
+      const p = await page.evaluate(([cont, hijo]) => {
+        const c = document.querySelector(cont); c.scrollLeft = 0;
+        const [a, b] = [...c.querySelectorAll(hijo)].map(e => e.getBoundingClientRect());
+        const x = (a.right + b.left) / 2, y = a.top + a.height / 2;
+        return { x, y, hueco: document.elementFromPoint(x, y) === c };
+      }, [cont, hijo]);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: p.x, y: p.y }] });
+      for (let i = 1; i <= 12; i++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: p.x - i * 10, y: p.y }] });
+        await page.waitForTimeout(16);
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForTimeout(500);
+      r[cont] = { hueco: p.hueco, scrollLeft: await page.$eval(cont, e => e.scrollLeft) };
+    }
+    await ctx.close();
+    check('14. arrastre (390 × 664): un gesto táctil desde el hueco entre dos tarjetas mueve las box, y uno desde el hueco entre dos categorías mueve las categorías',
+      Object.values(r).every(x => x.hueco && x.scrollLeft > 20), JSON.stringify(r));
   }
 } catch (e) {
   check('el humo corrió entero', false, e?.stack ?? String(e));
