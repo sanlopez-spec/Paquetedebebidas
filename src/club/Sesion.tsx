@@ -9,7 +9,10 @@ import './sesion.css';
 // avatar: tiene foto (avatarV cambia al subir una nueva); puedeAvatar: la persona puede cambiarla.
 export interface CavaAcceso { id: string; nombre: string; tipo: string; miembros: number; propia: boolean; dueno: string; titulo: string; avatar: boolean; puedeAvatar: boolean; avatarV?: number }
 export const esGrupal = (c: Pick<CavaAcceso, 'tipo'> | null | undefined) => !!c && c.tipo.toLowerCase().includes('grup');
-export interface UsuarioSesion { nombre: string; email: string; admin: boolean }
+// admin: puede ver y editar todo. lectura: "Admin lectura", ve todo lo del Admin y no cambia nada (si tiene las dos casillas, el servidor manda lectura: false).
+export interface UsuarioSesion { nombre: string; email: string; admin: boolean; lectura?: boolean }
+export const puedeVerAdmin = (u: UsuarioSesion | null | undefined) => !!u && (u.admin || u.lectura === true);
+export const esSoloLectura = (u: UsuarioSesion | null | undefined) => !!u && !u.admin && u.lectura === true;
 interface EstadoSesion { listo: boolean; sesion: boolean; usuario: UsuarioSesion | null; cavas: CavaAcceso[]; cavaId: string | null; linkListo: boolean }
 
 // ── el estado compartido (el botón de la landing y el del tablero ven lo mismo) ──
@@ -47,10 +50,10 @@ function aplicar(d: any) {
     if (porAbrir !== null) {
       const delLink = suyas.find(c => numeroDe(c.nombre) === porAbrir);
       if (delLink) { cavaId = delLink.id; guardar(delLink.id); }
-      if (delLink || !d.usuario.admin) { porAbrir = null; linkListo = true; }
+      if (delLink || !puedeVerAdmin(d.usuario)) { porAbrir = null; linkListo = true; }
     }
     poner({ listo: true, sesion: true, usuario: d.usuario, cavas, cavaId, linkListo });
-    if (d.usuario.admin) cargarOtras().then(() => {
+    if (puedeVerAdmin(d.usuario)) cargarOtras().then(() => {
       // el Admin con el link de una cava ajena: recién con la lista de las demás se puede elegir (como en el selector, no se recuerda)
       if (porAbrir === null) return;
       const ajena = estado.cavas.find(c => numeroDe(c.nombre) === porAbrir);
@@ -61,14 +64,16 @@ function aplicar(d: any) {
     poner({ listo: true, sesion: false, usuario: null, cavas: [], cavaId: null });
   }
 }
-// Sólo el Admin: las cavas ajenas (a las que entra desde el Panel Admin, no desde el selector) vienen de su propio endpoint (que valida la casilla Admin) y se suman a la lista con propia: false.
+// Sólo el Admin y el Admin lectura: las cavas ajenas (a las que entra desde el Panel Admin, no desde el selector) vienen de su propio endpoint (que valida las casillas) y se suman a la lista con propia: false.
 function cargarOtras(): Promise<void> {
   return fetch('/api/admin-cavas', { credentials: 'same-origin' })
     .then(r => r.ok ? r.json() : null)
     .then(d => { if (d?.cavas) poner({ cavas: [...estado.cavas.filter(c => c.propia), ...(d.cavas as CavaAcceso[])] }); })
     .catch(() => { /* sin la lista, el Admin sigue con sus cavas */ });
 }
-export const recargarOtras = () => (estado.usuario?.admin ? cargarOtras() : Promise.resolve());
+export const recargarOtras = () => (puedeVerAdmin(estado.usuario) ? cargarOtras() : Promise.resolve());
+// true si la persona tiene sólo la casilla Admin lectura: el Panel Admin y las cavas ajenas se ven sin ningún control de edición
+export const useSoloLectura = () => esSoloLectura(useSesion().usuario);
 let pedida = false;
 function cargarSesion() {
   if (pedida) return;
@@ -207,7 +212,7 @@ export function BotonSesion({ variante = 'oscuro', abrirAlCargar = false }: { va
   const primero = s.usuario.nombre.split(' ')[0] || 'Socio';
   return (
     <span className={`ses-slot ses-${variante} ses-dentro`}>
-      <MenuSocio nombre={primero} email={s.usuario.email} admin={s.usuario.admin} flecha={variante === 'oscuro' ? '▼' : '▾'}
+      <MenuSocio nombre={primero} email={s.usuario.email} admin={puedeVerAdmin(s.usuario)} flecha={variante === 'oscuro' ? '▼' : '▾'}
         plan={s.cavas.some(c => c.propia && !esGrupal(c))} planes={cavasPropias(s.cavas).length} />
     </span>
   );

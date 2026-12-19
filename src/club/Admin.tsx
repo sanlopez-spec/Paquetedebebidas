@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { LineaDolar } from './Dinero';
 import { estadoMes } from './Compras';
 import { formatMonto, ponerDolar, useDinero } from './montos';
-import { elegirCava, recargarOtras, useSesion } from './Sesion';
+import { elegirCava, esSoloLectura, puedeVerAdmin, recargarOtras, useSesion, useSoloLectura } from './Sesion';
 import './compras.css';
 import './juntadas.css';
 import { FichaVino, PantallaVinos } from './AdminVinos';
@@ -187,6 +187,7 @@ const pedidoEl = (iso: string) => {
 };
 // Arriba de Cavas: los pedidos de "Tu plan" que todavía no vio el Admin. "Visto" lo saca del aviso.
 function AvisoCambios({ cambios, onVisto }: { cambios: CambioPlan[]; onVisto: () => void }) {
+  const lectura = useSoloLectura();   // Admin lectura: ve los pedidos, pero no puede marcarlos como vistos
   const [trabajando, setT] = useState(''), [error, setError] = useState('');
   if (!cambios.length) return null;
   const visto = async (id: string) => {
@@ -204,7 +205,7 @@ function AvisoCambios({ cambios, onVisto }: { cambios: CambioPlan[]; onVisto: ()
               <b>{c.numero} · {c.persona} · de USD {puntos(c.anterior)} a USD {puntos(c.usd)} desde {mesAnio(c.desde)}</b>
               <small>pedido el {pedidoEl(c.pedidoEl)}{c.pasaAGranReserva ? ' · pasa a Gran Reserva' : ''}</small>
             </div>
-            <button type="button" className="adm-cambio-visto" data-adm="visto" disabled={!!trabajando} onClick={() => visto(c.id)}>{trabajando === c.id ? '…' : 'Visto'}</button>
+            {!lectura && <button type="button" className="adm-cambio-visto" data-adm="visto" disabled={!!trabajando} onClick={() => visto(c.id)}>{trabajando === c.id ? '…' : 'Visto'}</button>}
           </div>
         ))}
         {error && <p className="ses-error" role="alert">{error}</p>}
@@ -217,6 +218,7 @@ function PantallaLista({ ir, lista, error, recargar }: { ir: (h: string) => void
   const { fmt } = useDinero();
   const [q, setQ] = useState(''), [tipo, setTipo] = useState('todos'), [plan, setPlan] = useState('todos'), [conDeuda, setConDeuda] = useState(false);
   const [nueva, setNueva] = useState(false);
+  const lectura = useSoloLectura();
   const filtradas = useMemo(() => {
     if (!lista) return [];
     const n = q.trim().toLowerCase();
@@ -227,7 +229,7 @@ function PantallaLista({ ir, lista, error, recargar }: { ir: (h: string) => void
   }, [lista, q, tipo, plan, conDeuda]);
   return (
     <div className="tshell adm-shell" data-adm="lista">
-      <div className="adm-titulo"><h1>Cavas</h1><button type="button" className="adm-boton" data-adm="nueva" onClick={() => setNueva(true)}>+ Nueva cava</button></div>
+      <div className="adm-titulo"><h1>Cavas</h1>{!lectura && <button type="button" className="adm-boton" data-adm="nueva" onClick={() => setNueva(true)}>+ Nueva cava</button>}</div>
       {error && !lista && <p className="ses-error" role="alert">{error} <button className="ses-link" type="button" onClick={recargar}>Reintentar</button></p>}
       {!lista && !error && <p className="adm-gris adm-cargando" role="status">Cargando…</p>}
       {lista && (
@@ -281,7 +283,7 @@ function PantallaLista({ ir, lista, error, recargar }: { ir: (h: string) => void
           <LineaDolar />
         </>
       )}
-      {nueva && lista && <HojaNuevaCava lista={lista} onCerrar={() => setNueva(false)} onCreada={id => { setNueva(false); recargar(); ir(`admin/${id}`); }} onParcial={recargar} />}
+      {nueva && !lectura && lista && <HojaNuevaCava lista={lista} onCerrar={() => setNueva(false)} onCreada={id => { setNueva(false); recargar(); ir(`admin/${id}`); }} onParcial={recargar} />}
     </div>
   );
 }
@@ -438,6 +440,7 @@ function BotonWa({ tel }: { tel: string }) {
 }
 
 function PantallaFicha({ id, recargarLista, volver }: { id: string; recargarLista: () => void; volver: () => void }) {
+  const lectura = useSoloLectura();   // Admin lectura: la ficha se ve entera, sin ningún control para cambiar algo
   const [f, setF] = useState<Ficha | null>(null);
   const [error, setError] = useState('');
   const [todos, setTodos] = useState(false);
@@ -493,14 +496,14 @@ function PantallaFicha({ id, recargarLista, volver }: { id: string; recargarList
 
       {abierto && datosMes && (
         <div id="adm-compras-detalle" ref={detalleRef} className="adm-compras-detalle">
-          <AdminCompras cavaId={c.id} datos={datosMes} onDatos={poner} />
+          <AdminCompras cavaId={c.id} datos={datosMes} onDatos={poner} soloLectura={lectura} />
         </div>
       )}
 
       <div className="adm-cols">
         <div className="adm-ancha">
           <div className="tpanel" data-adm="socios">
-            <h3>{grupal ? 'Socios' : 'Titular'}{c.cuotaUsd != null && c.socios.length > 0 && <span data-adm="al-dia">{alDiaSocios} de {c.socios.length} al día</span>}{grupal && <button type="button" className="cm-link" onClick={() => setHoja({ t: 'sumar' })}>+ Sumar socio</button>}</h3>
+            <h3>{grupal ? 'Socios' : 'Titular'}{c.cuotaUsd != null && c.socios.length > 0 && <span data-adm="al-dia">{alDiaSocios} de {c.socios.length} al día</span>}{grupal && !lectura && <button type="button" className="cm-link" onClick={() => setHoja({ t: 'sumar' })}>+ Sumar socio</button>}</h3>
             {c.cuotaUsd != null && (
               <p className="adm-cuotas-l" data-adm="cuotas-mes">
                 {debeSocios > 0 ? <b className="adm-debe">Deben {ars(debeSocios)}</b> : <b className="adm-ok">✓ Todos al día</b>}
@@ -509,8 +512,7 @@ function PantallaFicha({ id, recargarLista, volver }: { id: string; recargarList
             )}
             <div className="adm-socios">
               {c.socios.map(s => (
-                <div key={s.id} className="adm-socio" role="button" tabIndex={0} data-socio={s.id} onClick={() => setHoja({ t: 'socio', s })}
-                  onKeyDown={e => { if (e.key === 'Enter') setHoja({ t: 'socio', s }); }}>
+                <div key={s.id} className="adm-socio" {...(lectura ? {} : { role: 'button', tabIndex: 0, onClick: () => setHoja({ t: 'socio', s }), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter') setHoja({ t: 'socio', s }); } })} data-socio={s.id}>
                   <div className="adm-socio-n"><b>{s.nombre}</b><small>{grupal ? (s.rol === 'Presidente' ? 'Presidente' : 'Socio') : 'Titular'}{s.otras.length ? ` · también en ${s.otras.join(', ')}` : ''}</small></div>
                   <div className="adm-socio-m">{s.email}</div>
                   <div className="adm-socio-e">{c.cuotaUsd == null ? <span className="adm-gris">—</span> : <EstadoSocio s={s} />}</div>
@@ -522,7 +524,7 @@ function PantallaFicha({ id, recargarLista, volver }: { id: string; recargarList
           </div>
 
           <div className="tpanel" data-adm="pagos">
-            <h3>Pagos{c.cuotaUsd != null && c.socios.length > 0 && <button type="button" className="cm-link" data-adm="cargar-pago" onClick={() => setHoja({ t: 'pago' })}>+ Cargar pago</button>}</h3>
+            <h3>Pagos{c.cuotaUsd != null && c.socios.length > 0 && !lectura && <button type="button" className="cm-link" data-adm="cargar-pago" onClick={() => setHoja({ t: 'pago' })}>+ Cargar pago</button>}</h3>
             {!f.pagos.length ? <p className="adm-gris">Todavía no hay pagos.</p> : (
               <>
                 <table className="adm-pagos">
@@ -542,13 +544,13 @@ function PantallaFicha({ id, recargarLista, volver }: { id: string; recargarList
 
         <div className="adm-angosta">
           <div className="tpanel" data-adm="config">
-            <h3>Configuración<button type="button" className="cm-link" onClick={() => setHoja({ t: 'config' })}>Editar</button></h3>
+            <h3>Configuración{!lectura && <button type="button" className="cm-link" onClick={() => setHoja({ t: 'config' })}>Editar</button>}</h3>
             <dl className="adm-dl">
               <dt>Cuota mensual</dt><dd data-adm="cuota-mensual">{c.cuotaUsd == null ? 'Sin cuota' : `USD ${puntos(c.cuotaUsd)} · ${presupuestoHoy != null ? ars(presupuestoHoy) : '…'}`}
                 {c.cambioPendiente && (
                   <span className="adm-cuota-pend" data-adm="cambio-pendiente">
                     Desde {mesNombre(c.cambioPendiente.desde)}: USD {puntos(c.cambioPendiente.usd)}
-                    <button type="button" className="cm-link" data-adm="cancelar-cambio" onClick={() => setHoja({ t: 'cancelarCambio' })}>Cancelar cambio</button>
+                    {!lectura && <button type="button" className="cm-link" data-adm="cancelar-cambio" onClick={() => setHoja({ t: 'cancelarCambio' })}>Cancelar cambio</button>}
                   </span>
                 )}
               </dd>
@@ -567,13 +569,13 @@ function PantallaFicha({ id, recargarLista, volver }: { id: string; recargarList
                 <thead><tr><th>Mes</th><th>Cuota</th><th>Guarda</th></tr></thead>
                 <tbody>
                   {c.guarda.map(g => (
-                    <tr key={g.id} tabIndex={0} onClick={() => setHoja({ t: 'guarda', mes: g.mes })} onKeyDown={e => { if (e.key === 'Enter') setHoja({ t: 'guarda', mes: g.mes }); }}>
+                    <tr key={g.id} {...(lectura ? {} : { tabIndex: 0, onClick: () => setHoja({ t: 'guarda', mes: g.mes }), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter') setHoja({ t: 'guarda', mes: g.mes }); } })}>
                       <td>{cap(mesAnio(g.mes))}</td><td>{g.cuotaArs == null ? <span className="adm-gris">auto</span> : ars(g.cuotaArs)}</td><td>{ars(g.guardaArs)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              {(() => {
+              {!lectura && (() => {
                 const falta = c.guarda.some(g => g.mes === f.mesHoy) ? sumarMes(c.guarda[0].mes) : f.mesHoy;   // el mes que falta
                 return <button type="button" className="acc-todos" data-adm="mes-siguiente" onClick={() => setHoja({ t: 'guarda', mes: falta })}>+ {cap(mesNombre(falta))} {falta.slice(0, 4)}</button>;
               })()}
@@ -581,7 +583,7 @@ function PantallaFicha({ id, recargarLista, volver }: { id: string; recargarList
           )}
 
           <div className="tpanel" data-adm="notas">
-            <h3>Notas<button type="button" className="cm-link" onClick={() => setHoja({ t: 'notas' })}>Editar</button></h3>
+            <h3>Notas{!lectura && <button type="button" className="cm-link" onClick={() => setHoja({ t: 'notas' })}>Editar</button>}</h3>
             <p className="adm-notas">{c.notas.trim() || 'Sin notas.'}</p>
           </div>
         </div>
@@ -802,7 +804,7 @@ export default function AdminPanel({ cavaId, vinoClave = '', ir, volver }: { cav
   const ses = useSesion();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { ref.current?.scrollIntoView({ block: 'start' }); window.scrollTo(0, 0); }, [cavaId]);
-  if (ses.listo && !ses.usuario?.admin) return <div className="tshell adm-shell"><p className="ses-error">Esta pantalla es sólo para el Admin.</p></div>;
+  if (ses.listo && !puedeVerAdmin(ses.usuario)) return <div className="tshell adm-shell"><p className="ses-error">Esta pantalla es sólo para el Admin.</p></div>;
   return (
     <div ref={ref} data-pantalla="admin">
       <div className="adm-bar" data-adm="barra">
@@ -818,6 +820,7 @@ export default function AdminPanel({ cavaId, vinoClave = '', ir, volver }: { cav
           </nav>
         </div>
       </div>
+      {esSoloLectura(ses.usuario) && <div className="tshell adm-shell"><p className="adm-gris adm-revisar" data-adm="modo-lectura">Modo lectura: podés ver todo, pero no cambiar nada.</p></div>}
       {cavaId === 'vinos' ? (vinoClave ? <FichaVino key={vinoClave} clave={vinoClave} ir={ir} recargarLista={recargar} /> : <PantallaVinos ir={ir} recargarLista={recargar} />)
         : cavaId
         ? <PantallaFicha id={cavaId} recargarLista={recargar} volver={volver} />

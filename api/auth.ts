@@ -84,7 +84,7 @@ async function entrar(req: any, res: any) {
   }
   ponerCookies(res, cookieSesion(usuario.id), borrarCookie(COOKIE_DESAFIO, '/api'));
   const cavas = (await cavasDe(usuario)).filter(c => c.propia);
-  return responder(res, 200, { ok: true, usuario: { nombre: usuario.nombre, email: usuario.email, admin: usuario.admin }, cavas });
+  return responder(res, 200, { ok: true, usuario: { nombre: usuario.nombre, email: usuario.email, admin: usuario.admin, lectura: usuario.lectura }, cavas });
 }
 
 async function sesion(req: any, res: any) {
@@ -94,5 +94,5 @@ async function sesion(req: any, res: any) {
     return responder(res, 200, { sesion: false });
   }
   const cavas = (await cavasDe(u)).filter(c => c.propia);
-  return responder(res, 200, { sesion: true, usuario: { nombre: u.nombre, email: u.email, admin: u.admin }, cavas });
+  return responder(res, 200, { sesion: true, usuario: { nombre: u.nombre, email: u.email, admin: u.admin, lectura: u.lectura }, cavas });
 }

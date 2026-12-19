@@ -18,7 +18,7 @@ export const TBL = {
 export const FLD = {
   // Usuarios
   uNombre: 'fldCyrZEH75CRuq6x', uEmail: 'fldp0uizp9t8JvXCS', uCavas: 'fld1sO3OOK444XADq',
-  uMembresias: 'fldnSq2ATcvPm5Nm5', uAdmin: 'fldT2xWZIM0gJ9fMX',
+  uMembresias: 'fldnSq2ATcvPm5Nm5', uAdmin: 'fldT2xWZIM0gJ9fMX', uLectura: 'fldf0ud2VnP8yIihx',   // uLectura: casilla "Admin lectura" (ve todo lo del Admin, no cambia nada)
   // Membresias
   mUsuario: 'fld0RfCA3DA1WMMsH', mGrupo: 'fldgzZDW42nHsMBpw', mDesde: 'flda7ZqecAcLHLyQz', mRol: 'fldm9E5sqb2n7ncqY',
   // Cavas
@@ -156,26 +156,31 @@ export async function listar(tabla: string, campos: string[], formula?: string):
 const porIds = (ids: string[]) => ids.length ? `OR(${ids.map(i => `RECORD_ID()='${i.replace(/[^A-Za-z0-9]/g, '')}'`).join(',')})` : `FALSE()`;
 
 // ── permisos: quién es, a qué cavas entra ─────────────────────────
-export interface Usuario { id: string; nombre: string; email: string; admin: boolean }
+// admin: puede ver y editar. lectura: casilla "Admin lectura" (sólo si no es Admin: si tiene las dos, manda Admin); puede ver todo lo del Admin, no cambiar nada.
+export interface Usuario { id: string; nombre: string; email: string; admin: boolean; lectura: boolean }
+// puede ver = Admin o Admin lectura; puede editar = sólo Admin (u.admin)
+export const puedeVer = (u: { admin: boolean; lectura?: boolean }) => u.admin || u.lectura === true;
+export const MSJ_SOLO_LECTURA = 'Tenés acceso de solo lectura.';
 // propia: la cava es de la persona (miembro del grupo o dueña); un admin puede entrar a otras, pero no son suyas. dueno: nombre del dueño en las individuales.
 // titulo: el nombre que se muestra (el Alias del grupo, o su Nombre; "Cava personal" en las individuales); nombre es el interno.
 // avatar: tiene foto; puedeAvatar: la persona puede cambiarla (Presidente o Admin en grupales, dueño o Admin en individuales), sólo en cavas propias.
 export interface CavaAcceso { id: string; nombre: string; tipo: string; miembros: number; propia: boolean; dueno: string; titulo: string; avatar: boolean; puedeAvatar: boolean }
 
 export async function usuarioPorMail(email: string): Promise<Usuario | null> {
-  const r = await listar(TBL.usuarios, [FLD.uNombre, FLD.uEmail, FLD.uAdmin], `LOWER({Email})='${email}'`);
+  const r = await listar(TBL.usuarios, [FLD.uNombre, FLD.uEmail, FLD.uAdmin, FLD.uLectura], `LOWER({Email})='${email}'`);
   const u = r[0];
   return u ? aUsuario(u) : null;
 }
 export async function usuarioPorId(id: string): Promise<Usuario | null> {
-  const r = await listar(TBL.usuarios, [FLD.uNombre, FLD.uEmail, FLD.uAdmin], porIds([id]));
+  const r = await listar(TBL.usuarios, [FLD.uNombre, FLD.uEmail, FLD.uAdmin, FLD.uLectura], porIds([id]));
   return r[0] ? aUsuario(r[0]) : null;
 }
 function aUsuario(r: any): Usuario {
-  return { id: r.id, nombre: String(r.fields[FLD.uNombre] ?? '').trim(), email: String(r.fields[FLD.uEmail] ?? '').trim().toLowerCase(), admin: r.fields[FLD.uAdmin] === true };
+  const admin = r.fields[FLD.uAdmin] === true;
+  return { id: r.id, nombre: String(r.fields[FLD.uNombre] ?? '').trim(), email: String(r.fields[FLD.uEmail] ?? '').trim().toLowerCase(), admin, lectura: !admin && r.fields[FLD.uLectura] === true };
 }
 
-// Las cavas de una persona: las individuales (suyas) y las de los grupos donde tiene membresía. Un admin ve todas.
+// Las cavas de una persona: las individuales (suyas) y las de los grupos donde tiene membresía. Un admin (o Admin lectura) ve todas.
 export async function cavasDe(u: Usuario): Promise<CavaAcceso[]> {
   const todas = await listar(TBL.cavas, [FLD.cNombre, FLD.cTipo, FLD.cGrupo, FLD.cUsuario, FLD.cAvatar]);
   const ms = await listar(TBL.membresias, [FLD.mUsuario, FLD.mGrupo, FLD.mRol]);
@@ -185,7 +190,7 @@ export async function cavasDe(u: Usuario): Promise<CavaAcceso[]> {
     if (String(m.fields[FLD.mRol]?.name ?? m.fields[FLD.mRol] ?? '') === 'Presidente') presidente.add(g);
   }
   const esPropia = (c: any) => (c.fields[FLD.cUsuario] ?? []).includes(u.id) || (c.fields[FLD.cGrupo] ?? []).some((g: string) => grupos.has(g));
-  const permitidas: any[] = u.admin ? todas : todas.filter(esPropia);
+  const permitidas: any[] = puedeVer(u) ? todas : todas.filter(esPropia);
   const duenosIds = [...new Set(permitidas.filter(c => !(c.fields[FLD.cGrupo] ?? []).length).flatMap(c => (c.fields[FLD.cUsuario] ?? []).slice(0, 1)))] as string[];
   const duenos = new Map<string, string>((duenosIds.length ? await listar(TBL.usuarios, [FLD.uNombre], porIds(duenosIds)) : []).map(x => [x.id, String(x.fields[FLD.uNombre] ?? '').trim()]));
   const gruposIds = [...new Set(permitidas.flatMap(c => c.fields[FLD.cGrupo] ?? []))] as string[];

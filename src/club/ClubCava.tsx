@@ -6,7 +6,7 @@ import Consumos from './Consumos';
 import type { AccionesJuntada, ConsumosApi } from './Consumos';
 import { AvisoDeshacer, BotonesRespuesta, Galeria, HojaAbrir, HojaCargar, HojaArmar, HojaBorrar, HojaConfirmados, HojaDeshacer, HojaPuntaje, diaMes, diaSemana, paraPuntuar, programadaDe, useJuntadas } from './Juntadas';
 import type { ConsumoPriv, JuntadaPriv } from './Juntadas';
-import { BotonSesion, cavasPropias, cerrarLinkDelMail, esGrupal, linkDelMail, nombreCava, useSesion } from './Sesion';
+import { BotonSesion, cavasPropias, cerrarLinkDelMail, esGrupal, linkDelMail, nombreCava, puedeVerAdmin, useSesion } from './Sesion';
 import { AvatarCava, HojaCavas } from './SelectorCava';
 import { MONTO_TAPADO, formatPesos, montoVisto, ponerDolar, recargarMontos, useDinero, useMontos } from './montos';
 import { LineaDolar } from './Dinero';
@@ -2632,8 +2632,8 @@ export default function ClubCava() {
   // con la sesión ya cargada, un # que la persona no puede ver va al Inicio: #admin sin ser Admin, #plan sin sesión
   useEffect(() => {
     if (!isStandalone || !ses.listo) return;
-    if ((/^#admin(\/|$)/.test(location.hash) && !ses.usuario?.admin) || (ruta.s === 'plan' && !ses.sesion)) navigate('/club/cava', { replace: true });
-  }, [ses.listo, ses.sesion, ses.usuario?.admin, location.hash]);   // eslint-disable-line react-hooks/exhaustive-deps
+    if ((/^#admin(\/|$)/.test(location.hash) && !puedeVerAdmin(ses.usuario)) || (ruta.s === 'plan' && !ses.sesion)) navigate('/club/cava', { replace: true });
+  }, [ses.listo, ses.sesion, ses.usuario?.admin, ses.usuario?.lectura, location.hash]);   // eslint-disable-line react-hooks/exhaustive-deps
   // si la cava no cambia al entrar (la #001 es la pública), el pedido se da por cumplido igual
   useEffect(() => { if (ses.sesion && ses.cavaId) { const t = setTimeout(() => { irJuntada.current = false; }, 0); return () => clearTimeout(t); } }, [ses.sesion, ses.cavaId]);
   useEffect(() => {
@@ -3317,7 +3317,7 @@ export default function ClubCava() {
   // ─────────────────────────────────────────────────────────────────
   if (isStandalone && /^#admin(\/|$)/.test(location.hash)) {
     // mientras carga la sesión (o si no es Admin, hasta que el # vuelva al Inicio): sólo la cabecera
-    if (!ses.listo || !ses.usuario?.admin) return <div className="club-root tablero-app" ref={rootRef} data-pantalla="admin">{SVG_SYMBOLS}{header}</div>;
+    if (!ses.listo || !puedeVerAdmin(ses.usuario)) return <div className="club-root tablero-app" ref={rootRef} data-pantalla="admin">{SVG_SYMBOLS}{header}</div>;
     const partesAdmin = location.hash.slice(1).split('?')[0].split('/');
     const cavaAdmin = partesAdmin[1] ?? '';
     const vinoAdmin = partesAdmin[2] ? decodeURIComponent(partesAdmin[2]) : '';

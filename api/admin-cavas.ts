@@ -4,9 +4,10 @@
 // con CRON_SECRET si está cargado) o una sesión de Admin (POST { cava, prueba?, tipo? }); si no, 401. La misma corrida del cron manda después
 // el mail de colección vertical (api/_lib/verticales.ts); el Admin lo pide con tipo=vertical.
 // Con ?action= (GET: list, detail, usuarios, comprasMes, vinos, cambiosCuota, hojaDeRuta · POST: cambioCuotaVisto, cambioCuotaCancelar, updateCava, updateUsuario, addSocio, upsertGuarda, createPago, createCava, updateLinea, addLinea, deleteLinea):
-// cada acción valida la sesión y la casilla Admin; si no es Admin responde 403 y no lee ni escribe nada.
+// cada acción valida la sesión y las casillas: ver (Admin o Admin lectura) las acciones GET; editar (sólo Admin) las POST. Sin ninguna de las dos,
+// 403 "Sólo para el Admin."; con Admin lectura, cualquier POST (escribe en Airtable o manda un mail) responde 403 "Tenés acceso de solo lectura." antes de leer nada.
 // El token de escritura de Airtable sólo vive acá (servidor). api/cava.ts (público) no se toca.
-import { FLD, TBL, cavasDe, leerJson, sesionDe, type Usuario } from './_lib/sesion.js';
+import { FLD, MSJ_SOLO_LECTURA, TBL, cavasDe, leerJson, puedeVer, sesionDe, type Usuario } from './_lib/sesion.js';
 import { mandarEscasos } from './_lib/escasos.js';
 import { mandarVerticales } from './_lib/verticales.js';
 import { estadoDominio, estadoMail } from './_lib/resendEstado.js';
@@ -288,6 +289,7 @@ export default async function handler(req: any, res: any) {
         return res.status(error ? 500 : 200).json({ ...escasos, verticales: verticales.cavas, ...(error ? { error } : {}) });
       }
       const ue = await sesionDe(req);
+      if (ue && ue.lectura && req.method === 'POST') return res.status(403).json({ error: MSJ_SOLO_LECTURA });   // manda mails: sólo el Admin
       if (!ue || !ue.admin || req.method !== 'POST') return res.status(401).json({ error: 'Sólo el cron o el Admin.' });
       const d = await leerJson(req);
       const cava = rec(d.cava, 'la cava');
@@ -296,7 +298,9 @@ export default async function handler(req: any, res: any) {
     }
     const u = await sesionDe(req);
     if (!u) return res.status(401).json({ error: 'Entrá con tu mail.' });
-    if (!u.admin) return res.status(403).json({ error: 'Sólo para el Admin.' });
+    if (!puedeVer(u)) return res.status(403).json({ error: 'Sólo para el Admin.' });
+    // todo lo que no sea leer (POST: escribe en Airtable o manda un mail) es sólo del Admin; Admin lectura no llega a ninguna acción
+    if (req.method === 'POST' && !u.admin) return res.status(403).json({ error: MSJ_SOLO_LECTURA });
     const action = String(req.query?.action ?? '');
     if (!action) {
       if (req.method !== 'GET') return res.status(405).json({ error: 'Método no permitido' });

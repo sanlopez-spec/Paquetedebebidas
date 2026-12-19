@@ -2,10 +2,12 @@
 // Humo del Panel Admin (una corrida local en Chromium, nada en producción y SIN escribir en Airtable: sólo lecturas).
 //   npx vite build && node scripts/check-admin-panel.mjs
 // Corre los endpoints reales en este equipo con una sesión firmada acá (SESSION_SECRET de prueba) y los datos reales de Airtable (.env.local).
-// (1) admin-cavas responde 401 sin sesión y 403 con un socio que no es Admin (lista y detalle);
+// (1) admin-cavas responde 401 sin sesión y 403 con un socio que no es Admin (lista y detalle); con Admin lectura (Nano), hojaDeRuta responde 200
+//     y una acción que escribe (createPago) responde 403 "Tenés acceso de solo lectura." (el POST corta antes de leer o escribir nada);
 // (2) la lista del Admin trae las 4 cavas, cada una con su deuda y con los totales que suman;
 // (3) api/cava.ts (público) sigue sin dinero, deudas ni datos personales (sólo el dólar del mes);
-// (4) el menú del nombre muestra "Panel Admin" al Admin y no a un socio, y abre #admin con la lista;
+// (4) el menú del nombre muestra "Panel Admin" al Admin y no a un socio, y abre #admin con la lista; con Admin lectura el panel abre con la lista y el
+//     renglón "Modo lectura", sin "+ Nueva cava" ni, en la ficha, "+ Cargar pago";
 // (5) el selector ya no tiene "Otras cavas · admin" y el renglón de estado de la tarjeta Compras de la ficha dice lo mismo que el de la sección Compras.
 import { chromium } from 'playwright';
 import { spawn } from 'child_process';
@@ -37,17 +39,18 @@ async function cargar(ruta) {
 const H = { auth: (await cargar('api/auth.ts')).default, admin: (await cargar('api/admin-cavas.ts')).default, cava: (await cargar('api/cava.ts')).default, montos: (await cargar('api/montos.ts')).default };
 const S = await cargar('api/_lib/sesion.ts');
 
-const usuarios = await S.listar(S.TBL.usuarios, [S.FLD.uNombre, S.FLD.uEmail, S.FLD.uAdmin]);
+const usuarios = await S.listar(S.TBL.usuarios, [S.FLD.uNombre, S.FLD.uEmail, S.FLD.uAdmin, S.FLD.uLectura]);
 const santiago = usuarios.find(u => u.fields[S.FLD.uAdmin] === true);
+const nano = usuarios.find(u => u.fields[S.FLD.uLectura] === true && u.fields[S.FLD.uAdmin] !== true);   // Admin lectura
 const bruno = usuarios.find(u => String(u.fields[S.FLD.uNombre] ?? '').includes('Bruno Borrelli'));
-if (!santiago || !bruno) { console.error('No encuentro a Santiago (Admin) o a Bruno Borrelli en Usuarios'); process.exit(1); }
+if (!santiago || !bruno || !nano) { console.error('No encuentro a Santiago (Admin), a Bruno Borrelli o a alguien con Admin lectura en Usuarios'); process.exit(1); }
 const cookieDe = u => `${S.COOKIE_SESION}=${encodeURIComponent(S.firmar({ u: u.id, x: Date.now() + 3600_000 }, 'sesion'))}`;
 
-async function llamar(handler, url, cookie) {
+async function llamar(handler, url, cookie, method = 'GET', body = {}) {
   const q = Object.fromEntries(new URL(url, BASE).searchParams);
   let estado = 200, cuerpo = null;
   const res = { setHeader() {}, status(e) { estado = e; return this; }, json(b) { cuerpo = b; return this; } };
-  await handler({ method: 'GET', query: q, headers: cookie ? { cookie } : {}, body: {} }, res);
+  await handler({ method, query: q, headers: cookie ? { cookie } : {}, body }, res);
   return { estado, cuerpo };
 }
 const rutas = cookie => async page => {
@@ -67,8 +70,12 @@ try {
   const sin = await llamar(H.admin, '/api/admin-cavas?action=list', '');
   const socio = await llamar(H.admin, '/api/admin-cavas?action=list', cookieDe(bruno));
   const socioDet = await llamar(H.admin, '/api/admin-cavas?action=detail&cava=recAAAAAAAAAAAAAA', cookieDe(bruno));
-  check('1. admin-cavas: 401 sin sesión y 403 con un socio (lista y ficha), sin datos',
-    sin.estado === 401 && socio.estado === 403 && socioDet.estado === 403 && !socio.cuerpo?.cavas && !socioDet.cuerpo?.cava, JSON.stringify([sin.estado, socio.estado, socioDet.estado]));
+  const hojaRuta = await llamar(H.admin, '/api/admin-cavas?action=hojaDeRuta', cookieDe(nano));
+  const escribe = await llamar(H.admin, '/api/admin-cavas?action=createPago', cookieDe(nano), 'POST', {});
+  check('1. admin-cavas: 401 sin sesión y 403 con un socio (lista y ficha), sin datos; Admin lectura: hoja de ruta 200 y createPago 403',
+    sin.estado === 401 && socio.estado === 403 && socioDet.estado === 403 && !socio.cuerpo?.cavas && !socioDet.cuerpo?.cava
+    && hojaRuta.estado === 200 && Array.isArray(hojaRuta.cuerpo?.items) && escribe.estado === 403 && escribe.cuerpo?.error === 'Tenés acceso de solo lectura.',
+    JSON.stringify([sin.estado, socio.estado, socioDet.estado, hojaRuta.estado, escribe.estado, escribe.cuerpo?.error]));
 
   // 2. la lista
   const lista = await llamar(H.admin, '/api/admin-cavas?action=list', cookieDe(santiago));
@@ -108,7 +115,21 @@ try {
   await p2.locator('[data-ses="nombre"]').click();
   const brunoAdmin = await p2.locator('[data-ses="panel-admin"]').count();
   await c2.close();
-  check('4. "Panel Admin" sólo en el menú del Admin; abre #admin con las 4 cavas y sin la barra de abajo', hayAdmin === 1 && brunoAdmin === 0 && filas === 4 && sinBarra === 0, `admin=${hayAdmin} bruno=${brunoAdmin} filas=${filas} appbar=${sinBarra}`);
+  // Admin lectura: el menú trae "Panel Admin", la lista trae las cavas con el renglón "Modo lectura" y sin "+ Nueva cava"; en la ficha, sin "+ Cargar pago"
+  const { ctx: c3, page: p3 } = await abrir(nano);
+  await p3.locator('[data-ses="nombre"]').click();
+  const nanoAdmin = await p3.locator('[data-ses="panel-admin"]').count();
+  await p3.locator('[data-ses="panel-admin"]').click();
+  await p3.waitForSelector('[data-adm="lista"] tbody tr', { timeout: 30000 });
+  const nanoFilas = await p3.locator('[data-adm="lista"] tbody tr').count();
+  const nanoAviso = await p3.locator('[data-adm="modo-lectura"]').count(), nanoNueva = await p3.locator('[data-adm="nueva"]').count();
+  await p3.locator('[data-adm="lista"] tbody tr').first().click();
+  await p3.waitForSelector('[data-adm="ficha"]', { timeout: 30000 });
+  const nanoPago = await p3.locator('[data-adm="cargar-pago"]').count(), nanoEditar = await p3.locator('[data-adm="ficha"] .cm-link').count();
+  await c3.close();
+  check('4. "Panel Admin" sólo en el menú del Admin; abre #admin con las 4 cavas y sin la barra de abajo; con Admin lectura, sin "+ Nueva cava" ni "+ Cargar pago"',
+    hayAdmin === 1 && brunoAdmin === 0 && filas === 4 && sinBarra === 0 && nanoAdmin === 1 && nanoFilas === 4 && nanoAviso === 1 && nanoNueva === 0 && nanoPago === 0 && nanoEditar === 0,
+    `admin=${hayAdmin} bruno=${brunoAdmin} filas=${filas} appbar=${sinBarra} nano: menu=${nanoAdmin} filas=${nanoFilas} aviso=${nanoAviso} nueva=${nanoNueva} pago=${nanoPago} editar=${nanoEditar}`);
 
   await p1.locator('[data-adm="volver-app"]').click();
   await p1.waitForSelector('[data-sel="cabecera"]', { timeout: 20000 });

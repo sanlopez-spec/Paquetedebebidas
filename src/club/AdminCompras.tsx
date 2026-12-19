@@ -68,9 +68,10 @@ function useAncha() {
 }
 
 // una celda que se ve como texto y se edita en el lugar
-function Celda({ valor, mostrar, aTexto, leer, onGuardar, etiqueta, tipo, sub }: {
+function Celda({ valor, mostrar, aTexto, leer, onGuardar, etiqueta, tipo, sub, fijo = false }: {
   valor: number; mostrar: (n: number) => string; aTexto: (n: number) => string; leer: (s: string) => number;
   onGuardar: (n: number) => Promise<void>; etiqueta: string; tipo: 'cant' | 'costo' | 'sugerido' | 'desc'; sub?: string;
+  fijo?: boolean;   // Admin lectura: el valor se ve como texto y no se puede editar
 }) {
   const [txt, setTxt] = useState<string | null>(null);   // null = no se está editando
   const ref = useRef<HTMLInputElement>(null);
@@ -82,6 +83,7 @@ function Celda({ valor, mostrar, aTexto, leer, onGuardar, etiqueta, tipo, sub }:
     if (!Number.isFinite(n) || n === valor || txt.trim() === '' || txt.trim() === aTexto(valor)) return;
     try { await onGuardar(n); } catch { /* la fila muestra el error y el valor vuelve atrás */ }
   }
+  if (fijo) return <><span className="ac-fijo" data-celda={tipo}>{mostrar(valor)}</span>{sub && <span className="ac-sub">{sub}</span>}</>;
   return (
     <>
       <input ref={ref} className={'ac-e' + (txt !== null ? ' foco' : '')} data-celda={tipo} aria-label={etiqueta} inputMode={tipo === 'cant' ? 'numeric' : 'decimal'}
@@ -94,7 +96,8 @@ function Celda({ valor, mostrar, aTexto, leer, onGuardar, etiqueta, tipo, sub }:
 }
 
 // La tabla del mes (el que se eligió en la tarjeta azul de la ficha): recibe los datos y devuelve los nuevos después de cada cambio.
-export default function AdminCompras({ cavaId, datos: d, onDatos }: { cavaId: string; datos: Datos; onDatos: (d: Datos) => void }) {
+// soloLectura (Admin lectura): la tabla se ve igual pero sin editar, sin tacho, sin "+ Agregar vino" y sin los botones de los mails
+export default function AdminCompras({ cavaId, datos: d, onDatos, soloLectura = false }: { cavaId: string; datos: Datos; onDatos: (d: Datos) => void; soloLectura?: boolean }) {
   const setD = onDatos;
   const [est, setEst] = useState<Record<string, { e: 'g' | 'ok' | 'err'; msg?: string }>>({});
   const [agregar, setAgregar] = useState<null | { t: 'buscar' } | { t: 'fila'; v: VinoRef } | { t: 'nuevo'; sembrar?: string }>(null);
@@ -124,7 +127,7 @@ export default function AdminCompras({ cavaId, datos: d, onDatos }: { cavaId: st
   const alerta = (l: Linea) => descRaro(l);
   const dolar = d.dolar;
 
-  const agregarUI = (
+  const agregarUI = soloLectura ? null : (
     <>
     {agregar === null && <button type="button" className="ac-mas" data-accion="agregar" onClick={() => setAgregar({ t: 'buscar' })}>+ Agregar vino</button>}
     {agregar?.t === 'buscar' && <Buscador onCancelar={() => setAgregar(null)} onElegir={v => setAgregar({ t: 'fila', v })} onNuevo={q => setAgregar({ t: 'nuevo', sembrar: q })} />}
@@ -136,20 +139,20 @@ export default function AdminCompras({ cavaId, datos: d, onDatos }: { cavaId: st
   );
   const celdas = (l: Linea) => ({
     cant: (
-      <Celda valor={l.cantidad} mostrar={n => String(n)} aTexto={n => String(n)} leer={s => Number(s.trim())} tipo="cant" etiqueta={`Cantidad de ${l.vino}`} onGuardar={n => guardar(l.id, 'cantidad', n)} />
+      <Celda fijo={soloLectura} valor={l.cantidad} mostrar={n => String(n)} aTexto={n => String(n)} leer={s => Number(s.trim())} tipo="cant" etiqueta={`Cantidad de ${l.vino}`} onGuardar={n => guardar(l.id, 'cantidad', n)} />
     ),
     costo: (
-      <Celda valor={l.costoArs} mostrar={pesos} aTexto={n => String(n)} leer={leerMonto} tipo="costo" etiqueta={`Costo por botella de ${l.vino}`} onGuardar={n => guardar(l.id, 'costo', n)} sub={ancha ? usd(l.costoArs, dolar) : undefined} />
+      <Celda fijo={soloLectura} valor={l.costoArs} mostrar={pesos} aTexto={n => String(n)} leer={leerMonto} tipo="costo" etiqueta={`Costo por botella de ${l.vino}`} onGuardar={n => guardar(l.id, 'costo', n)} sub={ancha ? usd(l.costoArs, dolar) : undefined} />
     ),
     desc: l.sugeridoArs > 0 ? (
-      <Celda valor={descExacto(l)} mostrar={n => `${Math.round(n)} %`} aTexto={descTxt} leer={leerDesc} tipo="desc" etiqueta={`Descuento de ${l.vino}`} onGuardar={n => guardar(l.id, 'costo', costoDe(l.sugeridoArs, n))} />
+      <Celda fijo={soloLectura} valor={descExacto(l)} mostrar={n => `${Math.round(n)} %`} aTexto={descTxt} leer={leerDesc} tipo="desc" etiqueta={`Descuento de ${l.vino}`} onGuardar={n => guardar(l.id, 'costo', costoDe(l.sugeridoArs, n))} />
     ) : <span className="ac-calc">—</span>,
     sug: (
-      <Celda valor={l.sugeridoArs} mostrar={pesos} aTexto={n => String(n)} leer={leerMonto} tipo="sugerido" etiqueta={`Sugerido por botella de ${l.vino}`} onGuardar={n => guardar(l.id, 'sugerido', n)} sub={ancha ? usd(l.sugeridoArs, dolar) : undefined} />
+      <Celda fijo={soloLectura} valor={l.sugeridoArs} mostrar={pesos} aTexto={n => String(n)} leer={leerMonto} tipo="sugerido" etiqueta={`Sugerido por botella de ${l.vino}`} onGuardar={n => guardar(l.id, 'sugerido', n)} sub={ancha ? usd(l.sugeridoArs, dolar) : undefined} />
     ),
   });
   const Estado = ({ l }: { l: Linea }) => { const e = est[l.id]; return <span className={'ac-est ' + (e?.e ?? '')} data-estado={e?.e ?? ''} role="status">{e?.e === 'g' ? '…' : e?.e === 'ok' ? '✓' : ''}</span>; };
-  const Tacho = ({ l }: { l: Linea }) => (
+  const Tacho = ({ l }: { l: Linea }) => soloLectura ? null : (
     <button type="button" className="ac-tacho" data-accion="borrar" disabled={l.abiertas > 0} aria-label={`Borrar ${l.vino}`}
       title={l.abiertas > 0 ? `Ya se abrieron ${l.abiertas} ${l.abiertas === 1 ? 'botella' : 'botellas'} de esta línea` : 'Borrar la línea'} onClick={() => borrar(l)}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12h10l1-12M9 7V4h6v3" /></svg>
@@ -165,7 +168,7 @@ export default function AdminCompras({ cavaId, datos: d, onDatos }: { cavaId: st
           <tbody>
             {ls.map(l => (
               <tr key={l.id} className={alerta(l) ? 'alerta' : ''} data-linea={l.id}>
-                <td className="v"><span className="ac-fijo">{l.vino}</span><RenglonEscaso l={l} d={d} onDatos={setD} /><RenglonVertical l={l} d={d} onDatos={setD} /><MsgErr l={l} /></td>
+                <td className="v"><span className="ac-fijo">{l.vino}</span><RenglonEscaso l={l} d={d} onDatos={setD} lectura={soloLectura} /><RenglonVertical l={l} d={d} onDatos={setD} lectura={soloLectura} /><MsgErr l={l} /></td>
                 <td className="a"><span className="ac-fijo">{l.anada ?? ''}</span></td>
                 <td className="n c1">{celdas(l).cant}</td>
                 <td className="n c2">{celdas(l).costo}</td>
@@ -186,8 +189,8 @@ export default function AdminCompras({ cavaId, datos: d, onDatos }: { cavaId: st
           {ls.map(l => (
             <div key={l.id} className={'ac-lin' + (alerta(l) ? ' alerta' : '')} data-linea={l.id}>
               <div className="r1"><b>{l.vino}{l.anada ? ` · ${l.anada}` : ''}</b><Estado l={l} /><Tacho l={l} /></div>
-              <RenglonEscaso l={l} d={d} onDatos={setD} />
-              <RenglonVertical l={l} d={d} onDatos={setD} />
+              <RenglonEscaso l={l} d={d} onDatos={setD} lectura={soloLectura} />
+              <RenglonVertical l={l} d={d} onDatos={setD} lectura={soloLectura} />
               <div className="ac-grid">
                 <label><span>Cant.</span>{celdas(l).cant}</label>
                 <label><span>Costo c/u</span>{celdas(l).costo}</label>
@@ -227,22 +230,23 @@ const VIVINO_ESCASO = 4.7;
 interface ResultadoEscaso { vinos: number; mails: number; error?: string; ids?: string[]; para?: string[] }
 interface EstadoResend { mail: { estado: string | null; evento: string | null; error?: string } | null; dominio: { dominio: string; verificado: boolean | null; pendientes: string[]; error?: string } | null }
 const mesAnt = (ym: string) => { const [y, m] = ym.split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; };
-type PropsRenglon = { l: Linea; d: Datos; onDatos: (d: Datos) => void };
-function RenglonEscaso({ l, d, onDatos }: PropsRenglon) {
+type PropsRenglon = { l: Linea; d: Datos; onDatos: (d: Datos) => void; lectura?: boolean };
+function RenglonEscaso({ l, d, onDatos, lectura }: PropsRenglon) {
   const hoy = d.mesHoyAR ?? '';
   if (!d.escaso || !hoy || !(l.vivino != null && l.vivino >= VIVINO_ESCASO - 1e-9) || (d.mes !== hoy && d.mes !== mesAnt(hoy))) return null;
   const f = l.mailEscaso;
-  return <RenglonMail tipo="escaso" d={d} onDatos={onDatos} para={d.escaso} titulo="Mail a los socios" nada="No hay vinos de 4,7 para mandar en esta cava."
+  return <RenglonMail lectura={lectura} tipo="escaso" d={d} onDatos={onDatos} para={d.escaso} titulo="Mail a los socios" nada="No hay vinos de 4,7 para mandar en esta cava."
     mandado={f ? `${f.slice(8, 10)}/${f.slice(5, 7)}` : ''} />;
 }
-function RenglonVertical({ l, d, onDatos }: PropsRenglon) {
+function RenglonVertical({ l, d, onDatos, lectura }: PropsRenglon) {
   const v = l.vertical;
   if (!v || !d.vertical) return null;
   const f = v.estado === 'mandado' ? v.fecha ?? '' : '';
-  return <RenglonMail tipo="vertical" d={d} onDatos={onDatos} para={d.vertical} titulo="Mail de colección vertical" nada="No hay colecciones verticales para mandar en esta cava."
+  return <RenglonMail lectura={lectura} tipo="vertical" d={d} onDatos={onDatos} para={d.vertical} titulo="Mail de colección vertical" nada="No hay colecciones verticales para mandar en esta cava."
     mandado={f ? `${Number(f.slice(8, 10))}/${Number(f.slice(5, 7))}` : ''} />;
 }
-function RenglonMail({ tipo, d, onDatos, para, titulo, nada, mandado }: {
+function RenglonMail({ tipo, d, onDatos, para, titulo, nada, mandado, lectura = false }: {
+  lectura?: boolean;   // Admin lectura: sólo dice si ya salió o está pendiente, sin los botones de prueba ni "Mandar ahora"
   tipo: 'escaso' | 'vertical'; d: Datos; onDatos: (d: Datos) => void; para: { socios: number; cava: string }; titulo: string; nada: string;
   mandado: string;   // la fecha como se lee; vacío = pendiente
 }) {
@@ -284,6 +288,7 @@ function RenglonMail({ tipo, d, onDatos, para, titulo, nada, mandado }: {
     } catch (e) { setMsg({ t: e instanceof Error ? e.message : 'No se pudo mandar.', mal: true }); }
     setPaso('');
   };
+  if (lectura) return <div className="ac-esc" {...marca('', mandado ? 'mandado' : 'pendiente')}><span>{titulo}: {mandado ? `mandado el ${mandado}` : 'pendiente (sale solo a las 11)'}</span></div>;
   return (
     <div className="ac-esc" {...marca('', mandado ? 'mandado' : 'pendiente')}>
       {paso === 'confirmar'

@@ -1,7 +1,8 @@
 // Panel Admin · pestaña "Vinos": todos los vinos con las botellas que hay de cada uno y en qué cavas, y la ficha de cada vino para corregirla.
 // Rutas: #admin/vinos (lista; con ?filtro=completar sale filtrada por los que faltan completar) y #admin/vinos/{clave} (ficha).
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Campo, Guardar, Hoja, pedir, useEnvio } from './Admin';
+import { useSoloLectura } from './Sesion';
 
 export interface VinoAdmin {
   clave: string; vino: string; bodega: string; anada: number | null; cepa: string; tipo: string; region: string; provincia: string; formato: string;
@@ -127,6 +128,7 @@ function Seleccion({ rotulo, valor, opciones, onChange, dato, conOtra = false }:
 
 export function FichaVino({ clave, ir, recargarLista }: { clave: string; ir: (h: string) => void; recargarLista: () => void }) {
   const { cat, error, recargar } = useCatalogo();
+  const lectura = useSoloLectura();
   const v = cat?.vinos.find(x => x.clave === clave) ?? null;
   const [f, setF] = useState({ vino: '', bodega: '', anada: '', cepa: '', tipo: '', region: '', provincia: '', vivino: '', formato: '', linea: '', icono: false });
   useEffect(() => {
@@ -154,6 +156,15 @@ export function FichaVino({ clave, ir, recargarLista }: { clave: string; ir: (h:
             {v.revisar && <p><em className="adm-falta adm-falta-sola" data-adm="faltan">Faltan datos: Claude los completa en el día</em></p>}
             {!v.revisar && !v.vivino && <p className="adm-gris adm-revisar" data-adm="falta-vivino">Falta el Vivino</p>}
           </div></div>
+          {lectura ? (
+            // Admin lectura: los mismos datos, como texto (sin formulario ni "Guardar")
+            <div className="tpanel" data-adm="vino-lectura">
+              <dl className="adm-dl">
+                {([['Vino', f.vino], ['Bodega', f.bodega], ['Añada', f.anada], ['Cepa', f.cepa], ['Tipo', f.tipo], ['Región', f.region], ['Provincia / País', f.provincia],
+                  ['Vivino', f.vivino], ['Formato', f.formato], ['Línea', f.linea], ['Ícono', f.icono ? 'Sí' : 'No']] as [string, string][]).map(([k, x]) => <Fragment key={k}><dt>{k}</dt><dd>{x || '—'}</dd></Fragment>)}
+              </dl>
+            </div>
+          ) : (
           <form className="tpanel" onSubmit={enviar} data-adm="vino-form">
             <div className="adm-vino-campos">
               <div className="adm-ancho"><Campo rotulo="Vino"><input className="ses-input" value={f.vino} data-vino-campo="vino" onChange={e => poner('vino')(e.target.value)} /></Campo></div>
@@ -171,6 +182,7 @@ export function FichaVino({ clave, ir, recargarLista }: { clave: string; ir: (h:
             <p className="adm-gris adm-revisar">El cambio se guarda en las botellas de este vino en todas las cavas.</p>
             <Guardar trabajando={trabajando} error={errG} />
           </form>
+          )}
         </>
       )}
     </div>
