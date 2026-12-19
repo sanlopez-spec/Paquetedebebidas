@@ -7,7 +7,7 @@
 // Sirve dist/ en este equipo, con /api/cava simulado (los datos de ejemplo de src/club/data y el dólar a 1630) y sin sesión.
 // Chequeos: (1) en 1280 × 632, 1366 × 657 y 1920 × 969 cada sección entra en la pantalla menos la cabecera, sin scroll horizontal;
 // (2) "Presupuesto mensual" (y "entre todos" en Con amigos), nunca "Vino por mes"; (3) el cierre usa local-flores-1.jpg y está centrado;
-// (4) el menú de la cabecera (Inicio, Tienda online, Locales) y adónde llevan; (5) el celular, sin cambios.
+// (4) el menú de la cabecera (Inicio, Tienda online, Locales) y adónde llevan (Locales, a /locales); (5) el celular, sin cambios.
 import { chromium } from 'playwright';
 import http from 'http';
 import { readFileSync, existsSync, statSync } from 'fs';
@@ -109,9 +109,10 @@ try {
     const enCelular = await cel.page.$$eval('.lnd-nav a', as => as.filter(a => a.offsetParent).length);
     await cel.ctx.close();
     await page.locator('.lnd-nav-a', { hasText: 'Locales' }).click();
-    await page.waitForURL(u => u.pathname === '/' && u.hash === '#local-barracas');
-    await page.waitForTimeout(2500);
-    const locales = await page.evaluate(() => ({ url: location.pathname + location.hash, top: Math.round(document.getElementById('local-barracas')?.getBoundingClientRect().top ?? -999), y: scrollY }));
+    await page.waitForURL(u => u.pathname === '/locales');
+    await page.waitForSelector('#barracas');
+    await page.waitForTimeout(1000);
+    const locales = await page.evaluate(() => ({ url: location.pathname + location.hash, top: Math.round(document.getElementById('barracas')?.getBoundingClientRect().top ?? -999), y: scrollY }));
     await page.goto(BASE + '/club', { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.lnd-nav-a');
     await page.evaluate(() => window.scrollTo(0, 2000));
@@ -120,9 +121,9 @@ try {
     await page.waitForTimeout(1000);
     const inicio = await page.evaluate(() => ({ url: location.pathname + location.hash, y: scrollY }));
     await ctx.close();
-    check('4. menú: Inicio, Tienda online y Locales en orden, sin los links viejos; no se ven en celular; Locales baja a los locales e Inicio arranca arriba',
-      JSON.stringify(menu) === JSON.stringify(['Inicio|/|', 'Tienda online|https://www.estaciondebebidas.com/|_blank', 'Locales|/#local-barracas|'])
-      && enCelular === 0 && locales.url === '/#local-barracas' && locales.top >= 0 && locales.top <= 120 && locales.y > 500
+    check('4. menú: Inicio, Tienda online y Locales en orden, sin los links viejos; no se ven en celular; Locales lleva a /locales (arriba, con Barracas primero) e Inicio arranca arriba',
+      JSON.stringify(menu) === JSON.stringify(['Inicio|/|', 'Tienda online|https://www.estaciondebebidas.com/|_blank', 'Locales|/locales|'])
+      && enCelular === 0 && locales.url === '/locales' && locales.top >= 0 && locales.top <= 120 && locales.y === 0
       && inicio.url === '/' && inicio.y === 0,
       JSON.stringify({ menu, enCelular, locales, inicio }));
   }

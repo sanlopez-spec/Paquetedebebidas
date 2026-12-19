@@ -1,4 +1,5 @@
-import { WHATSAPP_NUMBER } from '../app/data';
+import { WHATSAPP_NUMBER, TIENDA_URL } from '../app/data';
+import { INSTAGRAM } from '../home/datos';
 
 export default function Footer() {
   return (
@@ -21,14 +22,19 @@ export default function Footer() {
             WhatsApp
           </a>
           <a
-            href="https://www.instagram.com/"
+            href={INSTAGRAM}
             target="_blank"
             rel="noopener noreferrer"
             className="hover:text-edb-text transition-colors"
           >
             Instagram
           </a>
-          <a href="#" className="hover:text-edb-text transition-colors">
+          <a
+            href={TIENDA_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-edb-text transition-colors"
+          >
             Tienda online
           </a>
           <a href="#" className="opacity-60 hover:opacity-100 hover:text-edb-text transition-all">
