@@ -46,13 +46,18 @@
 .hm-club :focus-visible, .hm-locales :focus-visible { outline-color: #F2EEE6; }
 .hm-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* el título de cada baldosa es un link que la cubre entera; lo que va encima (.hm-up) se puede tocar aparte */
-.hm-cover::after { content: ""; position: absolute; inset: 0; }
+/* Un mosaico = un destino. El link del título cubre el mosaico entero (.hm-cover::after, contra .hm-t).
+   Para que lo cubra, nada entre el link y el mosaico puede tener position; el fondo (foto, velo, emblema) va por debajo
+   con z-index negativo. Lo de adentro que tiene destino propio (.hm-up, .hm-py) va encima; los huecos de .hm-up dejan pasar el toque,
+   salvo dentro de los carruseles, que se arrastran. */
+.hm-t { position: relative; overflow: hidden; display: flex; isolation: isolate; }
+.hm-cover::after { content: ""; position: absolute; inset: 0; z-index: 1; }
 .hm-up, .hm-py { position: relative; z-index: 2; }
-
-.hm-t { position: relative; overflow: hidden; display: flex; }
+.hm-up { pointer-events: none; }
+.hm-up :is(a, button, input), .hm-pista { pointer-events: auto; } /* .hm-pista: el carrusel tiene que poder arrastrarse desde cualquier punto */
 .hm-go { display: flex; align-items: center; justify-content: center; border-radius: 50%; pointer-events: none; }
 .hm-emblema, .hm-tel, .hm-foto, .hm-velo { pointer-events: none; }
+.hm-emblema, .hm-foto, .hm-velo { z-index: -1; }
 
 /* ---- encabezado ---- */
 .hm-cab { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; }
@@ -106,7 +111,7 @@
 /* ---- Club EDB ---- */
 .hm-club { background: #123A2E; color: #F4EBD9; }
 .hm-emblema { position: absolute; width: auto; opacity: .1; }
-.hm-club-txt { position: relative; flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr); }
+.hm-club-txt { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr); }
 .hm-nuevo { grid-area: nuevo; justify-self: start; align-self: center; border-radius: 999px; background: #F2B544; color: #171412; font-weight: 700; white-space: nowrap; }
 .hm-club .hm-titulo { grid-area: titulo; }
 .hm-club-sub { grid-area: sub; font-weight: 500; color: #F2B544; }
@@ -125,12 +130,12 @@
 .hm-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .hm-locales[data-abierto="no"] .hm-foto { filter: grayscale(.75) brightness(.5); }
 .hm-velo { position: absolute; inset: 0; }
-.hm-estado { grid-area: estado; position: relative; justify-self: start; align-self: center; display: flex; align-items: center; border-radius: 999px; font-weight: 500; white-space: nowrap; }
+.hm-estado { grid-area: estado; justify-self: start; align-self: center; display: flex; align-items: center; border-radius: 999px; font-weight: 500; white-space: nowrap; }
 .hm-punto { flex: none; border-radius: 50%; background: #5BE38C; }
 .hm-locales[data-abierto="no"] .hm-punto { background: #B8AFA5; }
-.hm-locales .hm-go { grid-area: go; position: relative; background: #F2EEE6; color: #171412; }
-.hm-locales .hm-titulo { grid-area: titulo; position: relative; align-self: end; letter-spacing: -.03em; }
-.hm-renglones { grid-area: renglones; position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; color: #F2EEE6; }
+.hm-locales .hm-go { grid-area: go; background: #F2EEE6; color: #171412; }
+.hm-locales .hm-titulo { grid-area: titulo; align-self: end; letter-spacing: -.03em; }
+.hm-renglones { grid-area: renglones; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; color: #F2EEE6; }
 .hm-renglones > strong { font-weight: 700; }
 .hm-renglones > span { min-width: 0; }
 .hm-py-lugar { display: flex; }
