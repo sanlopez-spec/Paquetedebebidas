@@ -171,10 +171,6 @@ function Mosaico() {
                 </div>
               </div>
               <div className="hm-pista" ref={pistaRef}>
-                <a className="hm-box-todas" href={enTienda(BOX_TODAS, 'box-todas')} data-ev="tienda:box:todas">
-                  <span className="hm-box-todas-txt"><strong>EDB Box</strong><span>Regalos armados</span></span>
-                  <span className="hm-box-todas-ver">Ver todas</span>
-                </a>
                 {cajas.map(b => (
                   <a key={b.slug} className="hm-box" href={enTienda(`/productos/${b.slug}/`, b.slug)} data-ev={`tienda:box:${b.slug}`}>
                     <img
@@ -230,7 +226,7 @@ function Mosaico() {
             <div className="hm-renglones">
               {locales.map(({ local, estado }) => (
                 <Fragment key={local.id}>
-                  <strong>{local.nombre}</strong>
+                  <strong data-abierto={estado.abierto ? 'si' : 'no'}>{local.nombre}</strong>
                   <span>{estado.texto}</span>
                   <span className="hm-py-lugar">
                     {estado.abierto && local.pedidosYa ? (
@@ -248,15 +244,11 @@ function Mosaico() {
           <article className="hm-t hm-degu">
             <h2>Degustaciones</h2>
             <div className="hm-degu-txt">
-              <p className="hm-degu-chico">Comienzan en</p>
+              <p className="hm-degu-chico"><span className="hm-en-compu">Comienzan en</span><span className="hm-en-celu">Desde</span></p>
               <p className="hm-degu-fecha">Febrero 2027</p>
               <a className="hm-cover hm-avisame" href={enWhatsApp(MENSAJE_DEGUSTACIONES)} target="_blank" rel="noopener noreferrer" data-ev="degustaciones">Avisame</a>
             </div>
           </article>
-          <a className="hm-t hm-degu-barra" href={enWhatsApp(MENSAJE_DEGUSTACIONES)} target="_blank" rel="noopener noreferrer" data-ev="degustaciones">
-            <span><strong>Degustaciones</strong> · desde febrero 2027</span>
-            <span className="hm-degu-boton">Avisame</span>
-          </a>
         </main>
 
         <footer className="hm-pie">
