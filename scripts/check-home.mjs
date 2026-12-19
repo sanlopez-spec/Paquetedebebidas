@@ -29,7 +29,10 @@
 //  13. el celular en mosaico (390 × 664, 360 × 672, 430 × 739): Locales y Degustaciones a la par, las tres flechas iguales, tres
 //      tarjetas enteras a 390, "Desde" en el celular y "Comienzan en" en computadora, el punto de cada local y PedidosYa en el
 //      renglón del nombre;
-//  14. arrastre: a 390 × 664, un gesto táctil que empieza en un hueco mueve el carrusel de box y el de categorías.
+//  14. arrastre: a 390 × 664, un gesto táctil que empieza en un hueco mueve el carrusel de box y el de categorías;
+//  15. bordes completos: a 390 × 664, cada categoría y cada tarjeta de box a la vista termina dentro de su contenedor con scroll,
+//      con aire abajo y arriba (sin aire, el recorte del scroll, que va a píxeles enteros, se come la línea del borde);
+//  16. Club sin solapes: a 390 × 664 y 360 × 672, cada renglón de la lista del Club termina a la izquierda del teléfono.
 // El iPhone usa WebKit de Playwright; si este equipo no lo tiene, ese tramo corre con el iPhone 13 emulado en Chromium y lo avisa.
 import { chromium, devices } from 'playwright';
 import http from 'http';
@@ -653,6 +656,46 @@ try {
     await ctx.close();
     check('14. arrastre (390 × 664): un gesto táctil desde el hueco entre dos tarjetas mueve las box, y uno desde el hueco entre dos categorías mueve las categorías',
       Object.values(r).every(x => x.hueco && x.scrollLeft > 20), JSON.stringify(r));
+  }
+
+  // 15. bordes completos: .hm-chips y .hm-pista tienen scroll de costado, que también recorta arriba y abajo. Si una categoría o
+  //     una tarjeta toca el borde del contenedor (0 px de aire), el recorte, que va a píxeles enteros, se come la línea de su borde
+  //     (en WebKit a 3x se perdía el de arriba de las tarjetas). Con padding-block: 1px queda 1 px de aire de cada lado.
+  {
+    const { ctx, page } = await abrir('/', 390, 664);
+    const r = await page.evaluate(() => {
+      const medir = (cont, hijo) => {
+        const c = document.querySelector(cont).getBoundingClientRect();
+        const hijos = [...document.querySelectorAll(`${cont} > ${hijo}`)].map(e => e.getBoundingClientRect())
+          .filter(x => x.right > c.left && x.left < Math.min(c.right, innerWidth));   // las que están a la vista
+        return { aLaVista: hijos.length, abajo: Math.min(...hijos.map(x => c.bottom - x.bottom)), arriba: Math.min(...hijos.map(x => x.top - c.top)) };
+      };
+      return { categorias: medir('.hm-chips', '.hm-chip'), tarjetas: medir('.hm-pista', '.hm-box') };
+    });
+    await ctx.close();
+    const px = v => String(Math.round(v * 100) / 100).replace('.', ',');
+    check(`15. bordes completos (390 × 664): las categorías y las tarjetas de box a la vista terminan dentro de su contenedor con scroll, con aire abajo y arriba (${px(r.categorias.abajo)} y ${px(r.tarjetas.abajo)} px)`,
+      Object.values(r).every(x => x.aLaVista > 0 && x.abajo >= 0.5 && x.arriba >= 0.5), JSON.stringify(r));
+  }
+
+  // 16. Club sin solapes: el final de cada renglón de la lista queda a la izquierda del teléfono (de su caja, ya girada)
+  {
+    const malas = [], aire = [];
+    for (const [w, h] of [[390, 664], [360, 672]]) {
+      const { ctx, page } = await abrir('/', w, h);
+      const r = await page.evaluate(() => {
+        const tel = document.querySelector('.hm-tel-1').getBoundingClientRect();
+        return [...document.querySelectorAll('.hm-club-lista li > span')].map(s => {
+          const rg = document.createRange(); rg.selectNodeContents(s);
+          return { renglon: s.textContent.trim(), aire: Math.round((tel.left - Math.max(...[...rg.getClientRects()].map(x => x.right))) * 10) / 10 };
+        });
+      });
+      await ctx.close();
+      const minimo = Math.min(...r.map(x => x.aire));
+      aire.push(`${w} × ${h}, ${String(minimo).replace('.', ',')} px`);
+      if (r.length !== 3 || !(minimo > 0)) malas.push(`${w}×${h} ${JSON.stringify(r)}`);
+    }
+    check(`16. Club sin solapes: cada renglón de la lista termina a la izquierda del teléfono (aire mínimo: ${aire.join('; ')})`, malas.length === 0, malas.join(' · '));
   }
 } catch (e) {
   check('el humo corrió entero', false, e?.stack ?? String(e));
