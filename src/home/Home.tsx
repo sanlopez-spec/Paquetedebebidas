@@ -6,6 +6,7 @@ import {
   categorias, box, botellas, enTienda, enWhatsApp,
 } from './datos';
 import { useEstadoLocales, esDeDia } from './useEstadoLocales';
+import { useBoxTienda, textoPrecio } from './useBoxTienda';
 
 // Home de edb.com.ar: el mosaico kraft (Tienda online, Club EDB, Locales y Degustaciones) en una sola pantalla.
 // El diseño es el de la maqueta; los datos están en datos.ts y en src/comun/locales.ts.
@@ -69,7 +70,7 @@ function Mosaico() {
   };
 
   // ---- EDB Box: scroll nativo; en computadora, flechas de a dos tarjetas ----
-  const cajas = box;
+  const cajas = useBoxTienda(box);
   const pistaRef = useRef<HTMLDivElement>(null);
   const [bordes, setBordes] = useState({ inicio: true, fin: false });
   useEffect(() => {
@@ -156,10 +157,11 @@ function Mosaico() {
                   <a key={b.slug} className="hm-box" href={enTienda(`/productos/${b.slug}/`, b.slug)} data-ev={`tienda:box:${b.slug}`}>
                     <img
                       src={b.imagen} alt="" width={300} height={240} loading="lazy" decoding="async"
+                      onError={e => { const img = e.currentTarget; if (!img.dataset.respaldo) { img.dataset.respaldo = '1'; img.src = b.imagenLocal; } }}
                     />
                     <span className="hm-box-txt">
                       <span className="hm-box-nombre">{b.nombre}</span>
-                      <span className="hm-box-precio" />
+                      <span className="hm-box-precio">{b.precio != null ? textoPrecio(b.precio) : ''}</span>
                     </span>
                   </a>
                 ))}
