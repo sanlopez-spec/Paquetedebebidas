@@ -271,7 +271,7 @@ export default function Club() {
           <nav className="lnd-nav" aria-label="Estación de Bebidas">
             <Link className="lnd-nav-a lnd-foco" to="/">Inicio</Link>
             <a className="lnd-nav-a lnd-foco" href="https://www.estaciondebebidas.com/" target="_blank" rel="noopener noreferrer">Tienda online</a>
-            <Link className="lnd-nav-a lnd-foco" to="/#local-barracas">Locales</Link>
+            <Link className="lnd-nav-a lnd-foco" to="/locales">Locales</Link>
           </nav>
           <div className="lnd-der">
             <Selector modo={modo} onModo={cambiarModo} clase="lnd-sw-d" />
@@ -407,7 +407,7 @@ export default function Club() {
             <li><Link className="lnd-pie-a lnd-foco" to="/club/condiciones">Condiciones</Link></li>
             <li><Link className="lnd-pie-a lnd-foco" to="/club/referidos">Referidos</Link></li>
             <li><a className="lnd-pie-a lnd-foco" href="https://www.estaciondebebidas.com/" target="_blank" rel="noopener noreferrer">Tienda online</a></li>
-            <li><a className="lnd-pie-a lnd-foco" href="/#local-barracas">Locales</a></li>
+            <li><a className="lnd-pie-a lnd-foco" href="/locales">Locales</a></li>
           </ul>
           <p className="lnd-legal">Beber con moderación. Prohibida su venta a menores de 18 años.</p>
         </div>

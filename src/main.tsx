@@ -5,15 +5,16 @@ import { useEffect, lazy, Suspense } from "react";
 import Home from "./home/Home";
 import "./styles/index.css";
 
-// la home viaja en el paquete principal; /paquetes y el club se cargan aparte, cuando se entra
+// la home viaja en el paquete principal; /paquetes, /locales y el club se cargan aparte, cuando se entra
 const Site = lazy(() => import("./site/Site"));
+const Locales = lazy(() => import("./locales/Locales"));
 const Club = lazy(() => import("./club/Club"));
 const ClubCava = lazy(() => import("./club/ClubCava"));
 const ClubReferidos = lazy(() => import("./club/ClubReferidos"));
 const ClubNegocios = lazy(() => import("./club/negocios/ClubNegocios"));
 const ClubCondiciones = lazy(() => import("./club/ClubCondiciones"));
 
-// Al cambiar de página: sin #, arriba de todo. Con # (por ejemplo /#local-barracas, desde el club), baja hasta ese elemento
+// Al cambiar de página: sin #, arriba de todo. Con # (por ejemplo /locales#flores), baja hasta ese elemento
 // apenas aparece, y lo mantiene arriba mientras la página termina de cargar (secciones e imágenes), hasta que la persona toca algo.
 function RootLayout() {
   const { pathname, hash } = useLocation();
@@ -41,6 +42,7 @@ const router = createBrowserRouter([
     children: [
       { path: "/",                element: <Home /> },
       { path: "/paquetes",        element: <Suspense fallback={null}><Site /></Suspense> },
+      { path: "/locales",         element: <Suspense fallback={null}><Locales /></Suspense> },
       { path: "/club",            element: <Suspense fallback={null}><Club /></Suspense> },
       { path: "/club/cava",       element: <Suspense fallback={null}><ClubCava /></Suspense> },
       { path: "/club/referidos",  element: <Suspense fallback={null}><ClubReferidos /></Suspense> },

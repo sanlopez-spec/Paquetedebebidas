@@ -6,16 +6,12 @@ interface SiteHeaderProps {
   openInNewTab?: boolean;
 }
 
+// Cabecera de /locales y /paquetes: Inicio, Club EDB, Locales y Tienda online.
+// Con openInNewTab (en /paquetes, para no perder el cotizador) los links se abren en otra pestaña.
 export default function SiteHeader({ openInNewTab = false }: SiteHeaderProps) {
   const ext = { target: '_blank' as const, rel: 'noopener noreferrer' };
-
-  // When on /paquetes all home-anchors need the '/' prefix; when on '/' use bare '#'
-  const p = openInNewTab ? '/' : '';
-
-  const scrollToTop = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    e.preventDefault();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  const nueva = openInNewTab ? ext : {};
+  const linkClass = 'text-edb-muted hover:text-edb-text transition-colors';
 
   return (
     <nav
@@ -30,9 +26,9 @@ export default function SiteHeader({ openInNewTab = false }: SiteHeaderProps) {
             <img src="/logo-edb-blanco.png" alt="EDB Estación de Bebidas" className="h-8 w-auto" />
           </a>
         ) : (
-          <a href="/" onClick={scrollToTop}>
+          <Link to="/">
             <img src="/logo-edb-blanco.png" alt="EDB Estación de Bebidas" className="h-8 w-auto" />
-          </a>
+          </Link>
         )}
 
         {/* Nav links */}
@@ -40,43 +36,30 @@ export default function SiteHeader({ openInNewTab = false }: SiteHeaderProps) {
 
           {/* Inicio — hidden on mobile (logo serves the same purpose) */}
           {openInNewTab ? (
-            <a href="/" {...ext} className="hidden sm:block text-edb-muted hover:text-edb-text transition-colors">
+            <a href="/" {...ext} className={`hidden sm:block ${linkClass}`}>
               Inicio
             </a>
           ) : (
-            <a href="/" onClick={scrollToTop} className="hidden sm:block text-edb-muted hover:text-edb-text transition-colors">
+            <Link to="/" className={`hidden sm:block ${linkClass}`}>
               Inicio
-            </a>
+            </Link>
           )}
 
-          {/* Paquetes para eventos */}
-          <Link
-            to="/paquetes"
-            className="text-edb-muted hover:text-edb-text transition-colors"
-          >
-            <span className="sm:hidden">Paquetes</span>
-            <span className="hidden sm:inline">Paquetes para eventos</span>
-          </Link>
-
-          {/* Local Barracas */}
-          <a
-            href={`${p}#local-barracas`}
-            className="text-edb-muted hover:text-edb-text transition-colors"
-            {...(openInNewTab ? ext : {})}
-          >
-            <span className="sm:hidden">Barracas</span>
-            <span className="hidden sm:inline">Local Barracas</span>
+          {/* Club EDB — <a> común: carga club.html, con su título y su vista previa */}
+          <a href="/club" className={linkClass} {...nueva}>
+            Club EDB
           </a>
 
-          {/* Local Flores */}
-          <a
-            href={`${p}#local-flores`}
-            className="text-edb-muted hover:text-edb-text transition-colors"
-            {...(openInNewTab ? ext : {})}
-          >
-            <span className="sm:hidden">Flores</span>
-            <span className="hidden sm:inline">Local Flores</span>
-          </a>
+          {/* Locales */}
+          {openInNewTab ? (
+            <a href="/locales" {...ext} className={linkClass}>
+              Locales
+            </a>
+          ) : (
+            <Link to="/locales" className={linkClass}>
+              Locales
+            </Link>
+          )}
 
           {/* Tienda online — always new tab, visually highlighted */}
           <a
