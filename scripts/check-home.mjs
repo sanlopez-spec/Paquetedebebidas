@@ -11,7 +11,8 @@
 //   2. celular (390 × 664, 360 × 672, 430 × 739 en Chromium y en el Safari de iPhone): sin scroll; 375 × 548 puede bajar, nunca
 //      de costado;
 //   3. títulos, los tres renglones del club, los renglones de Locales y el pie, sin partirse, cortarse ni pisarse;
-//   4. abierto/cerrado con ?ahora= (y una excepción de feriado, directo sobre src/comun/horarios.ts);
+//   4. abierto/cerrado con ?ahora=, también en las fiestas (24 y 31/12 de 10 a 19; 25/12 y 1/1 cerrado); los días especiales
+//      en /locales; y las excepciones directo sobre src/comun/horarios.ts;
 //   5. el botón de PedidosYa: solo con link y con el local abierto;
 //   6. adónde lleva cada link (tienda con las tres UTM, /club, /locales, WhatsApp) y el buscador;
 //   7. las EDB Box: nombre y precio de la tienda, sin la que no tiene stock; con la función caída, sin precios y sin errores;
@@ -200,11 +201,53 @@ try {
       && /grayscale/.test(lunes.filtro), JSON.stringify(lunes));
     const sabado = await ver('2026-12-19T23:30');
     check('4d. sábado 23:30: Flores "abre el lunes a las 12"', sabado.renglones[1] === 'Flores abre el lunes a las 12', JSON.stringify(sabado));
-    const { ahoraBA, estadoDe } = await import('../src/comun/horarios.ts');
+    const { ahoraBA, estadoDe, textoHorarios, textoExcepciones } = await import('../src/comun/horarios.ts');
     const { LOCALES } = await import('../src/comun/locales.ts');
     const conFeriado = { horarios: LOCALES.barracas.horarios, excepciones: { '2026-12-25': null } };
     const nochebuena = estadoDe(conFeriado, ahoraBA('?ahora=2026-12-24T23:00')).texto;
     check('4e. con { "2026-12-25": null }, el 24/12 a las 23: "abre el sábado a las 10"', nochebuena === 'abre el sábado a las 10', nochebuena);
+
+    // las fiestas cargadas en src/comun/locales.ts: [?ahora=, píldora, Barracas, Flores]
+    const FIESTAS = [
+      ['2026-12-23T22:30', 'Cerrado ahora', 'abre mañana a las 10', 'abre mañana a las 10'],
+      ['2026-12-24T18:00', 'Abierto ahora', 'abierto hasta las 19', 'abierto hasta las 19'],
+      ['2026-12-24T19:30', 'Cerrado ahora', 'abre el sábado a las 10', 'abre el sábado a las 10'],
+      ['2026-12-25T12:00', 'Cerrado ahora', 'abre mañana a las 10', 'abre mañana a las 10'],
+      ['2026-12-31T11:00', 'Abierto ahora', 'abierto hasta las 19', 'abierto hasta las 19'],
+      ['2027-01-01T12:00', 'Cerrado ahora', 'abre mañana a las 10', 'abre mañana a las 10'],
+    ];
+    const malasFiestas = [];
+    for (const [ahora, estado, barracas, flores] of FIESTAS) {
+      const r = await ver(ahora);
+      if (r.estado !== estado || r.renglones.join('|') !== `Barracas ${barracas}|Flores ${flores}`) malasFiestas.push(`${ahora}: ${JSON.stringify(r)}`);
+    }
+    check('4f. fiestas: la píldora y los renglones de Barracas y Flores el 23/12 22:30, 24/12 18:00 y 19:30, 25/12 12:00, 31/12 11:00 y 1/1 12:00',
+      malasFiestas.length === 0, malasFiestas.join(' · '));
+
+    // /locales: los renglones del bloque de horario de cada local (★ = en dorado)
+    const bloques = async ahora => {
+      const { ctx, page } = await abrir(`/locales?ahora=${ahora}`);
+      const primeros = { barracas: textoHorarios(LOCALES.barracas.horarios)[0], flores: textoHorarios(LOCALES.flores.horarios)[0] };
+      const r = await page.evaluate(primeros => Object.fromEntries(Object.entries(primeros).map(([id, primero]) => {
+        const p = [...document.querySelectorAll(`#${id} p`)].find(e => e.textContent.trim() === primero);
+        return [id, p ? [...p.parentElement.children].map(e => (e.classList.contains('text-edb-gold-readable') ? '★ ' : '') + e.textContent.trim()) : null];
+      })), primeros);
+      await ctx.close();
+      return r;
+    };
+    const DIAS_ESPECIALES = ['Jueves 24/12 de 10 a 19 h', 'Viernes 25/12 cerrado', 'Jueves 31/12 de 10 a 19 h', 'Viernes 1/1 cerrado'];
+    const conFiestas = await bloques('2026-12-20T12:00');
+    const sinFiestas = await bloques('2027-01-02T10:00');
+    const esperado = (id, especiales) => [...textoHorarios(LOCALES[id].horarios), ...especiales.map(t => '★ ' + t)].join('|');
+    check('4g. /locales: el 20/12, debajo del horario de cada local y en dorado, 24/12 de 10 a 19 h, 25/12 cerrado, 31/12 de 10 a 19 h y 1/1 cerrado; el 2/1, ninguno',
+      ['barracas', 'flores'].every(id => conFiestas[id]?.join('|') === esperado(id, DIAS_ESPECIALES) && sinFiestas[id]?.join('|') === esperado(id, [])),
+      JSON.stringify({ conFiestas, sinFiestas }));
+
+    // la cuenta de días, directo sobre horarios.ts: 21 días antes aparece, 22 no; 10:30 se escribe así
+    const unaFecha = { horarios: LOCALES.barracas.horarios, excepciones: { '2026-12-24': [10.5, 19] } };
+    const a21 = textoExcepciones(unaFecha, ahoraBA('?ahora=2026-12-03T10:00')), a22 = textoExcepciones(unaFecha, ahoraBA('?ahora=2026-12-02T10:00'));
+    check('4h. textoExcepciones: una excepción aparece 21 días antes ("Jueves 24/12 de 10:30 a 19 h") y no 22',
+      a21.join('|') === 'Jueves 24/12 de 10:30 a 19 h' && a22.length === 0, JSON.stringify({ a21, a22 }));
   }
 
   // 5. PedidosYa

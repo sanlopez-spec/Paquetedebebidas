@@ -42,7 +42,8 @@ export const LOCALES: Record<LocalId, Local> = {
     mapsUrl:    'https://www.google.com/maps/search/?api=1&query=Av.+Martin+Garcia+695+CABA',
     embedUrl:   'https://www.google.com/maps?q=Av+Martin+Garcia+695+CABA&output=embed',
     horarios:   [[11, 20], [10, 22], [10, 22], [10, 22], [10, 22], [10, 22], [10, 22]],
-    excepciones: {}, // ej.: { '2026-12-25': null, '2026-12-24': [10, 20] }
+    // Fiestas 2026: 24 y 31 de diciembre de 10 a 19; 25 de diciembre y 1 de enero, cerrado
+    excepciones: { '2026-12-24': [10, 19], '2026-12-25': null, '2026-12-31': [10, 19], '2027-01-01': null },
     pedidosYa:  '',
     contacts: [
       { label: '011 4307-0938',       href: 'tel:+541143070938'  },
@@ -68,9 +69,9 @@ export const LOCALES: Record<LocalId, Local> = {
     address:    'Av. Carabobo 338, CABA',
     mapsUrl:    'https://www.google.com/maps/search/?api=1&query=Av.+Carabobo+338+CABA',
     embedUrl:   'https://www.google.com/maps?q=Av+Carabobo+338+CABA&output=embed',
-    // a confirmar con Santiago (es el de Google al 19/12/2026)
     horarios:   [null, [12, 21], [12, 22], [12, 22], [12, 22], [12, 22], [10, 22]],
-    excepciones: {}, // ej.: { '2026-12-25': null, '2026-12-24': [10, 20] }
+    // Fiestas 2026: 24 y 31 de diciembre de 10 a 19; 25 de diciembre y 1 de enero, cerrado
+    excepciones: { '2026-12-24': [10, 19], '2026-12-25': null, '2026-12-31': [10, 19], '2027-01-01': null },
     pedidosYa:  '',
     contacts: [
       { label: '011 15-3685-5540',    href: 'tel:+5491136855540' },

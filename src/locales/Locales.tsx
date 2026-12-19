@@ -6,7 +6,7 @@ import {
 import SiteHeader from '../site/SiteHeader';
 import Footer from '../site/Footer';
 import { LOCALES, LISTA_LOCALES, type Local, type LocalId } from '../comun/locales';
-import { textoHorarios, type Semana } from '../comun/horarios';
+import { ahoraBA, textoExcepciones, textoHorarios, type Semana } from '../comun/horarios';
 import { usePagina } from '../comun/usePagina';
 import { trackClarity, trackGA } from '../app/utils';
 
@@ -149,6 +149,8 @@ function LocalSection({
 }) {
   const [bannerFailed, setBannerFailed] = useState(false);
   const isLeft = local.infoSide === 'left';
+  // feriados y días especiales de las próximas tres semanas (excepciones de src/comun/locales.ts); ?ahora= sirve para probar
+  const especiales = textoExcepciones(local, ahoraBA());
 
   return (
     <section
@@ -207,6 +209,7 @@ function LocalSection({
                 <Clock size={15} className="text-edb-gold-readable flex-shrink-0 mt-0.5" />
                 <div className="text-edb-muted text-sm space-y-0.5">
                   {textoHorarios(local.horarios).map((h, i) => <p key={i}>{h}</p>)}
+                  {especiales.map(t => <p key={t} className="text-edb-gold-readable">{t}</p>)}
                 </div>
               </div>
               <div className="flex items-start gap-3">

@@ -22,6 +22,7 @@ const ZONA = 'America/Argentina/Buenos_Aires';
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
 const dos = (n: number) => String(n).padStart(2, '0');
+const mayuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // Día de la semana de una fecha AAAA-MM-DD (del calendario, sin husos horarios)
 function diaDe(fecha: string): number {
@@ -99,10 +100,25 @@ export function textoHorarios(horarios: Semana): string[] {
     if (ultimo && igual(ultimo.h, horarios[d])) ultimo.dias.push(d);
     else grupos.push({ dias: [d], h: horarios[d] });
   }
-  const mayuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
   return grupos.map(({ dias, h }) => {
     const primero = mayuscula(DIAS[dias[0]]), ultimo = DIAS[dias[dias.length - 1]];
     const cuales = dias.length === 1 ? primero : `${primero} ${dias.length === 2 ? 'y' : 'a'} ${ultimo}`;
     return h ? `${cuales} de ${textoHora(h[0])} a ${textoHora(h[1])} h` : `${cuales} cerrado`;
   });
+}
+
+// Los días especiales que vienen: un renglón por cada excepción entre hoy y hoy + dias (hoy incluido), en orden de fecha.
+// El último día también entra: con dias = 21, una excepción aparece 21 días antes. Ejemplo, el 20/12/2026:
+// ['Jueves 24/12 de 10 a 19 h', 'Viernes 25/12 cerrado', 'Jueves 31/12 de 10 a 19 h', 'Viernes 1/1 cerrado']
+export function textoExcepciones(local: ConHorarios, ahora: Momento, dias = 21): string[] {
+  const hasta = sumarDias(ahora.fecha, dias);
+  return Object.keys(local.excepciones)
+    .filter(fecha => /^\d{4}-\d{2}-\d{2}$/.test(fecha) && fecha >= ahora.fecha && fecha <= hasta)
+    .sort()
+    .map(fecha => {
+      const h = local.excepciones[fecha];
+      const [, mes, dia] = fecha.split('-').map(Number);
+      const cuando = `${mayuscula(DIAS[diaDe(fecha)])} ${dia}/${mes}`;
+      return h ? `${cuando} de ${textoHora(h[0])} a ${textoHora(h[1])} h` : `${cuando} cerrado`;
+    });
 }
