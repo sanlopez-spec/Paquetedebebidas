@@ -5,13 +5,59 @@ import {
 } from 'lucide-react';
 import SiteHeader from '../site/SiteHeader';
 import Footer from '../site/Footer';
-import { LOCALES, type Local, type LocalId } from '../comun/locales';
-import { textoHorarios } from '../comun/horarios';
+import { LOCALES, LISTA_LOCALES, type Local, type LocalId } from '../comun/locales';
+import { textoHorarios, type Semana } from '../comun/horarios';
+import { usePagina } from '../comun/usePagina';
 
 // /locales: los dos locales, con el diseño oscuro que tenían en la home vieja.
 // Los datos (dirección, horarios, teléfonos, fotos, reseña) están en src/comun/locales.ts.
 
 type LightboxState = { id: LocalId; idx: number } | null;
+
+const SITIO = 'https://edb.com.ar';
+
+// ── Datos estructurados (JSON-LD) de los dos locales, armados desde src/comun/locales.ts ──
+
+const DIAS_SCHEMA = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const hhmm = (h: number) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+
+// un renglón por horario distinto, con los días que lo tienen
+function horariosSchema(horarios: Semana) {
+  const grupos = new Map<string, { dias: string[]; opens: string; closes: string }>();
+  [1, 2, 3, 4, 5, 6, 0].forEach(d => {
+    const h = horarios[d];
+    if (!h) return;
+    const clave = `${h[0]}-${h[1]}`;
+    if (!grupos.has(clave)) grupos.set(clave, { dias: [], opens: hhmm(h[0]), closes: hhmm(h[1]) });
+    grupos.get(clave)!.dias.push(DIAS_SCHEMA[d]);
+  });
+  return [...grupos.values()].map(g => ({ '@type': 'OpeningHoursSpecification', dayOfWeek: g.dias, opens: g.opens, closes: g.closes }));
+}
+
+function jsonLdLocales() {
+  return {
+    '@context': 'https://schema.org',
+    '@graph': LISTA_LOCALES.map(l => ({
+      '@type': 'LiquorStore',
+      '@id': `${SITIO}/locales#${l.id}`,
+      name: `EDB Estación de Bebidas · ${l.nombre}`,
+      url: `${SITIO}/locales#${l.id}`,
+      image: `${SITIO}${l.banner}`,
+      telephone: l.contacts[0].href.replace('tel:', ''),
+      address: {
+        '@type': 'PostalAddress',
+        streetAddress: l.address.split(',')[0].trim(),
+        addressLocality: 'Ciudad Autónoma de Buenos Aires',
+        addressRegion: 'CABA',
+        addressCountry: 'AR',
+      },
+      hasMap: l.mapsUrl,
+      openingHoursSpecification: horariosSchema(l.horarios),
+    })),
+  };
+}
+
+// ── Star rating helpers ───────────────────────────────────────────────────────
 
 function StarSvg({ color }: { color: string }) {
   return (
@@ -257,6 +303,12 @@ function LocalSection({
 export default function Locales() {
   const [lightbox, setLightbox] = useState<LightboxState>(null);
 
+  usePagina({
+    titulo: 'Locales en Barracas y Flores · EDB Estación de Bebidas',
+    descripcion: 'Av. Martín García 695, Barracas, y Av. Carabobo 338, Flores. Horarios, teléfonos, cómo llegar y fotos de los dos locales de EDB Estación de Bebidas.',
+    canonical: `${SITIO}/locales`,
+  });
+
   useEffect(() => {
     if (!lightbox) return;
     const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') setLightbox(null); };
@@ -288,6 +340,7 @@ export default function Locales() {
 
       <Footer />
 
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdLocales()).replace(/</g, '\\u003c') }} />
 
       {/* ── Lightbox ──────────────────────────────────────────────────────── */}
       {lightbox !== null && lightboxLocal !== null && (

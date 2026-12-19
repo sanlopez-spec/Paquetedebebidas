@@ -1,10 +1,18 @@
 import { useState, useEffect, lazy, Suspense, useCallback, useRef } from 'react';
 import Landing from './Landing';
 import type { WizardEventType } from '../app/App';
+import { usePagina } from '../comun/usePagina';
 
 const Wizard = lazy(() => import('../app/App'));
 
 export default function Site() {
+  // /paquetes conserva el título y la descripción que tenía el sitio (index.html ahora trae los de la home)
+  usePagina({
+    titulo: 'EDB Estación de Bebidas · Bebidas para tu evento',
+    descripcion: 'Calculá en minutos cuántas bebidas necesitás para tu casamiento, cumpleaños o evento corporativo. Hasta 30% más barato que una barra libre, y te quedás con lo que sobra.',
+    canonical: 'https://edb.com.ar/paquetes',
+  });
+
   const [view, setView] = useState<'landing' | 'wizard'>('landing');
   const [prefillEventType, setPrefillEventType] = useState<WizardEventType | undefined>();
 

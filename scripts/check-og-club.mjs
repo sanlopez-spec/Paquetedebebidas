@@ -4,7 +4,7 @@
 //   NODE_OPTIONS=--max-old-space-size=8192 npx vite build && node scripts/check-og-club.mjs
 //
 // Chequeos: (1) public/club/og-club.jpg mide 1200 × 630 y pesa menos de 300 KB; (2) dist/club.html tiene las etiquetas del club y
-// nada del cotizador; (3) dist/index.html sigue con las del cotizador; (4) un servidor local que imita vercel.json (archivos primero,
+// nada del cotizador; (3) dist/index.html tiene las de la home (desde la ronda Home) y nada del club; (4) un servidor local que imita vercel.json (archivos primero,
 // después las reescrituras en el mismo orden) devuelve la página correcta en cada ruta; (5) en Chromium, /club muestra la landing
 // y /club/cava la cava, sin errores en la consola. /api/cava va simulado (datos de ejemplo, dólar a 1630) y sin sesión;
 // los scripts de medición de afuera (Google, Clarity, Meta) se contestan vacíos.
@@ -13,7 +13,6 @@ import http from 'http';
 import { readFileSync, existsSync, statSync } from 'fs';
 import { join, dirname, extname } from 'path';
 import { fileURLToPath } from 'url';
-import { execSync } from 'child_process';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
@@ -25,6 +24,7 @@ const check = (n, ok, d = '') => { results.push(ok); console.log(`  ${ok ? 'OK  
 const TITULO = 'Club EDB · Una cava que crece sola';
 const DESC = 'Elegí cuánto vino comprar por mes y conseguilo con hasta 40 % de descuento. Guardamos tus botellas y seguís tu colección desde el celular. Solo o con amigos.';
 const IMG = 'https://edb.com.ar/club/og-club.jpg';
+const TITULO_HOME = 'EDB Estación de Bebidas · Vinoteca en Barracas y Flores';
 const meta = (html, attr, nombre) => html.match(new RegExp(`<meta\\s+${attr}="${nombre.replace(/[.:]/g, '\\$&')}"\\s+content="([^"]*)"`))?.[1] ?? null;
 const titulo = html => html.match(/<title>([^<]*)<\/title>/)?.[1] ?? null;
 
@@ -55,15 +55,16 @@ const titulo = html => html.match(/<title>([^<]*)<\/title>/)?.[1] ?? null;
     && r.ogUrl === 'https://edb.com.ar/club' && !r.cotizador, JSON.stringify(r));
 }
 
-// 3. dist/index.html: las mismas etiquetas que el index.html de antes de esta ronda (y el index.html del repo, sin tocar)
+// 3. dist/index.html: desde la ronda Home lleva la vista previa de la home (antes, la del cotizador), y nada del club
 {
-  const antes = execSync('git show 8dbc7086:index.html', { cwd: ROOT, encoding: 'utf8' });
   const h = readFileSync(join(DIST, 'index.html'), 'utf8');
-  const etiquetas = x => [...x.matchAll(/<(?:title>[^<]*<\/title|meta\s[^>]*)>/g)].map(m => m[0].replace(/\s+/g, ' '));
-  const sinTocar = execSync('git diff --name-only 8dbc7086 -- index.html', { cwd: ROOT, encoding: 'utf8' }).trim() === '';
-  const igual = JSON.stringify(etiquetas(h)) === JSON.stringify(etiquetas(antes));
-  check('3. dist/index.html sigue con la vista previa del cotizador', igual && sinTocar && titulo(h) === 'EDB Estación de Bebidas · Bebidas para tu evento',
-    JSON.stringify({ igual, sinTocar, titulo: titulo(h) }));
+  const r = {
+    titulo: titulo(h), ogTitle: meta(h, 'property', 'og:title'), ogImg: meta(h, 'property', 'og:image'), ogUrl: meta(h, 'property', 'og:url'),
+    club: /Una cava que crece sola|og-club/.test(h),
+  };
+  check('3. dist/index.html tiene la vista previa de la home y nada del club',
+    r.titulo === TITULO_HOME && r.ogTitle === TITULO_HOME && r.ogImg === 'https://edb.com.ar/og-home.jpg' && r.ogUrl === 'https://edb.com.ar/' && !r.club,
+    JSON.stringify(r));
 }
 
 // servidor que imita a Vercel: primero los archivos de dist/, después las reescrituras de vercel.json en orden
@@ -99,7 +100,7 @@ try {
       const tipo = r.headers.get('content-type');
       if (!tipo.includes('html')) return `${r.status} ${tipo}`;
       const t = titulo(await r.text());
-      return t === TITULO ? 'club' : t === 'Juntada · Club EDB' ? 'respuesta' : t?.includes('Bebidas para tu evento') ? 'index' : t;
+      return t === TITULO ? 'club' : t === 'Juntada · Club EDB' ? 'respuesta' : t === TITULO_HOME ? 'index' : t;
     };
     const esperado = { '/club': 'club', '/club/cava': 'club', '/club/referidos': 'club', '/club/respuesta': 'respuesta', '/': 'index', '/paquetes': 'index',
       '/club/og-club.jpg': '200 image/jpeg', '/club/landing/cava0.jpg': '200 image/jpeg' };

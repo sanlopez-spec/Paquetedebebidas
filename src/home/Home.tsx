@@ -7,6 +7,7 @@ import {
 } from './datos';
 import { useEstadoLocales, esDeDia } from './useEstadoLocales';
 import { useBoxTienda, textoPrecio } from './useBoxTienda';
+import { usePagina } from '../comun/usePagina';
 
 // Home de edb.com.ar: el mosaico kraft (Tienda online, Club EDB, Locales y Degustaciones) en una sola pantalla.
 // El diseño es el de la maqueta; los datos están en datos.ts y en src/comun/locales.ts.
@@ -38,6 +39,12 @@ export default function Home() {
 }
 
 function Mosaico() {
+  usePagina({
+    titulo: 'EDB Estación de Bebidas · Vinoteca en Barracas y Flores',
+    descripcion: 'Vinos, espumantes, whisky y destilados. Tienda online con envío, Club EDB para comprar y guardar vinos, y locales en Barracas y Flores. Desde 2013.',
+    canonical: 'https://edb.com.ar/',
+  });
+
   // fondo kraft también detrás de la página (rebote del scroll, barra del navegador en el celular)
   useEffect(() => {
     document.body.style.backgroundColor = '#CBB189';
