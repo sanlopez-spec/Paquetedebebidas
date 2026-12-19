@@ -6,8 +6,8 @@
 // Sirve dist/ en este equipo con /api/tienda simulado (precios de ejemplo, una box sin stock; o caído) y /api/cava y /api/auth
 // como check-landing2 (datos de ejemplo, sin sesión). Lo de afuera (tienda, analytics, Google Fonts) no sale del equipo.
 // Chequeos:
-//   1. computadora (1280 × 632, 1366 × 657, 1440 × 800, 1920 × 969): una sola pantalla, las cuatro baldosas a la vista y la fila
-//      de botellas de 70 px o más;
+//   1. computadora (1100 × 700, 1280 × 632, 1366 × 657, 1440 × 800, 1920 × 969): una sola pantalla, las cuatro baldosas a la vista
+//      y la fila de botellas de 70 px o más;
 //   2. celular (390 × 664, 360 × 672, 430 × 739 en Chromium y en el Safari de iPhone): sin scroll; 375 × 548 puede bajar, nunca
 //      de costado;
 //   3. títulos, los tres renglones del club, los renglones de Locales y el pie, sin partirse, cortarse ni pisarse;
@@ -16,7 +16,10 @@
 //   6. adónde lleva cada link (tienda con las tres UTM, /club, /locales, WhatsApp) y el buscador;
 //   7. las EDB Box: nombre y precio de la tienda, sin la que no tiene stock; con la función caída, sin precios y sin errores;
 //   8. /locales con las secciones nuevas, los links viejos /#local-… y el link "Locales" del club;
-//   9. la medición: home_vista, home_clic y home_busqueda.
+//   9. la medición: home_vista, home_clic y home_busqueda;
+//  10. letra mínima: en computadora (1280 × 632, 1366 × 657, 1100 × 700), 12 px salvo "Desde 2013" y el pie (10), "Degustaciones"
+//      (10,5), "Nuevo" y el envío gratis (11); en el celular (390 × 664, 360 × 672), 10 px;
+//  11. tablet apaisada (1024 × 768): la versión de celular, sin scroll.
 // El iPhone usa WebKit de Playwright; si este equipo no lo tiene, ese tramo corre con el iPhone 13 emulado en Chromium y lo avisa.
 import { chromium, devices } from 'playwright';
 import http from 'http';
@@ -69,7 +72,7 @@ const results = [];
 const check = (n, ok, d = '') => { results.push(ok); console.log(`  ${ok ? 'OK   ' : 'FALLA'}  ${n}${ok || !d ? '' : '  →  ' + d}`); };
 
 const browser = await chromium.launch();
-const ESCRITORIO = [[1280, 632], [1366, 657], [1440, 800], [1920, 969]];
+const ESCRITORIO = [[1100, 700], [1280, 632], [1366, 657], [1440, 800], [1920, 969]];
 const CELULAR = [[390, 664], [360, 672], [430, 739]];
 
 // nada sale del equipo: la tienda contesta una página vacía (y se anota adónde se fue), el resto se corta
@@ -85,7 +88,7 @@ async function preparar(ctx) {
   });
 }
 async function abrir(ruta, ancho = 1440, alto = 800, extra = {}) {
-  const movil = ancho < 900;
+  const movil = ancho < 1100;
   const ctx = await browser.newContext({ viewport: { width: ancho, height: alto }, isMobile: movil, hasTouch: movil, ...extra });
   await preparar(ctx);
   const page = await ctx.newPage();
@@ -351,6 +354,48 @@ try {
       capas.includes('home_vista') && capas.includes('home_clic {"destino":"tienda","detalle":"categoria:vinos"}')
       && capas.includes('home_clic {"destino":"tienda","detalle":"box:box-spritz"}') && capas.includes('home_clic {"destino":"club"}')
       && busqueda.includes('{"termino":"malbec"}'), JSON.stringify({ capas, busqueda }));
+  }
+
+  // 10. letra mínima (con los botones de PedidosYa a la vista, para medirlos también)
+  {
+    const malas = [];
+    const EXCEPCIONES = [['.hm-desde, .hm-pie', 10], ['.hm-degu h2', 10.5], ['.hm-nuevo, .hm-envio', 11]];
+    pedidosYaDePrueba = true;
+    for (const [w, h, piso] of [[1280, 632, 12], [1366, 657, 12], [1100, 700, 12], [390, 664, 10], [360, 672, 10]]) {
+      const { ctx, page } = await abrir('/?ahora=2026-12-17T19:30', w, h);
+      const chicas = await page.evaluate(({ piso, excepciones }) => {
+        const fuera = [];
+        const recorrido = document.createTreeWalker(document.querySelector('.hm'), NodeFilter.SHOW_TEXT);
+        while (recorrido.nextNode()) {
+          const nodo = recorrido.currentNode, el = nodo.parentElement, texto = nodo.textContent.replace(/\s+/g, ' ').trim();
+          if (!texto || el.closest('.hm-oculto')) continue;
+          const r = document.createRange(); r.selectNodeContents(nodo);
+          if (![...r.getClientRects()].some(x => x.width > 0 && x.height > 0)) continue;   // no se ve
+          const minimo = excepciones.find(([sel]) => el.closest(sel))?.[1] ?? piso;
+          const tam = parseFloat(getComputedStyle(el).fontSize);
+          if (tam < minimo - 0.01) fuera.push(`"${texto.slice(0, 30)}" ${Math.round(tam * 100) / 100} px (mínimo ${minimo})`);
+        }
+        return fuera;
+      }, { piso, excepciones: piso === 12 ? EXCEPCIONES : [] });
+      if (chicas.length) malas.push(`${w}×${h}: ${chicas.join(', ')}`);
+      await ctx.close();
+    }
+    pedidosYaDePrueba = false;
+    check('10. letra mínima: 12 px en computadora (10 "Desde 2013" y el pie, 10,5 "Degustaciones", 11 "Nuevo" y el envío gratis); 10 px en el celular',
+      malas.length === 0, malas.join(' · '));
+  }
+
+  // 11. tablet apaisada: la versión de celular
+  {
+    const { ctx, page } = await abrir('/', 1024, 768);
+    const r = await page.evaluate(() => ({
+      botellas: getComputedStyle(document.querySelector('.hm-botellas')).display,
+      barra: getComputedStyle(document.querySelector('.hm-degu-barra')).display,
+      alto: document.documentElement.scrollHeight, ancho: document.documentElement.scrollWidth, iw: innerWidth, ih: innerHeight,
+    }));
+    await ctx.close();
+    check('11. tablet apaisada (1024 × 768): versión de celular (sin botellas, con la barra de Degustaciones) y sin scroll',
+      r.botellas === 'none' && r.barra !== 'none' && r.alto <= r.ih && r.ancho <= r.iw, JSON.stringify(r));
   }
 } catch (e) {
   check('el humo corrió entero', false, e?.stack ?? String(e));
