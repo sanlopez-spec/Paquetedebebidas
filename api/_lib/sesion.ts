@@ -13,6 +13,7 @@ export const TBL = {
   usuarios: 'tblrs54qDQH1JAHRW', membresias: 'tblETY9OBswoLrsxM', cavas: 'tblMlk7zZG5WreEL5',
   grupos: 'tblfSnuEMHR1Arqbj', botellas: 'tblZIXNa2Ck3DNCwS', accesos: 'tbljIluBHiw9LH9mK',
   consumos: 'tblvfDCiHNUXo1ZFQ', pagos: 'tblcZzM0bfticDCMK', guarda: 'tblMLbnBu01srMvaX',
+  hojaRuta: 'tblZ29fPyOumPgoHK',
 } as const;
 export const FLD = {
   // Usuarios

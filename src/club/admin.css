@@ -3,10 +3,12 @@
 .adm-bar-in { max-width: 1040px; margin: 0 auto; padding: 8px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
 .adm-bar-t { font-family: "Fraunces", serif; font-size: 17px; font-weight: 600; color: var(--ink); }
 .adm-tabs { margin-left: auto; display: flex; gap: 6px; }
-.adm-tabs button { font-family: "Archivo", sans-serif; font-size: 12px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line-strong); background: none; color: #6a4a4f; cursor: pointer; white-space: nowrap; }
+.adm-tabs button, .adm-tabs a { font-family: "Archivo", sans-serif; font-size: 12px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line-strong); background: none; color: #6a4a4f; cursor: pointer; white-space: nowrap; }
+.adm-tabs a { text-decoration: none; line-height: normal; }
+.club-root .adm-tabs a { color: #6a4a4f; }
 .adm-tabs button.on { background: var(--burgundy); border-color: var(--burgundy); color: #FFF8EC; }
 .adm-tabs button:disabled { opacity: .55; cursor: default; }
-@media (max-width: 640px) { .adm-tabs { margin-left: 0; width: 100%; } }
+@media (max-width: 640px) { .adm-tabs { margin-left: 0; width: 100%; flex-wrap: wrap; } }
 
 .adm-shell { max-width: 1040px; padding-top: 18px; }
 .adm-shell h1 { font-family: "Fraunces", serif; font-size: 28px; font-weight: 500; line-height: 1.15; margin: 0; color: var(--ink); }

@@ -34,14 +34,16 @@ export default defineConfig({
   // File types to support raw imports. Never add .css, .tsx, or .ts files to this.
   assetsInclude: ['**/*.svg', '**/*.csv'],
 
-  // tres páginas: el sitio (index.html), el club (club.html: la misma app, con la vista previa del club al compartir el link)
+  // cuatro páginas: el sitio (index.html), el club (club.html: la misma app, con la vista previa del club al compartir el link)
   // y la de "Voy / No voy" de los mails (respuesta.html, sin scripts de medición)
+  // y la hoja de ruta del Admin (avances.html, también sin scripts de medición)
   build: {
     rollupOptions: {
       input: {
         main: path.resolve(__dirname, 'index.html'),
         club: path.resolve(__dirname, 'club.html'),
         respuesta: path.resolve(__dirname, 'respuesta.html'),
+        avances: path.resolve(__dirname, 'avances.html'),
       },
     },
   },

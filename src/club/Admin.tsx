@@ -813,6 +813,7 @@ export default function AdminPanel({ cavaId, vinoClave = '', ir, volver }: { cav
             <button type="button" className={cavaId === 'vinos' ? '' : 'on'} aria-current={cavaId === 'vinos' ? undefined : 'page'} onClick={() => ir('admin')}>Cavas</button>
             <button type="button" className={cavaId === 'vinos' ? 'on' : ''} aria-current={cavaId === 'vinos' ? 'page' : undefined} data-adm="tab-vinos" onClick={() => ir('admin/vinos')}>Vinos
               {(lista?.vinosPorRevisar ?? 0) > 0 && <span className="adm-pill-n" data-adm="tab-vinos-n">{lista!.vinosPorRevisar}</span>}</button>
+            <a href="/club/avancesapp" data-adm="tab-hoja">Hoja de ruta</a>
             <button type="button" disabled>Compras · Próximamente</button>
           </nav>
         </div>

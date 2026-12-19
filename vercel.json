@@ -5,6 +5,10 @@
       "destination": "/respuesta.html"
     },
     {
+      "source": "/club/avancesapp",
+      "destination": "/avances.html"
+    },
+    {
       "source": "/club",
       "destination": "/club.html"
     },

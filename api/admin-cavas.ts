@@ -3,7 +3,7 @@
 // ?action=escasos: el mail de vino súper escaso (api/_lib/escasos.ts). Lo acepta el cron diario de Vercel (GET con el user-agent vercel-cron, o
 // con CRON_SECRET si está cargado) o una sesión de Admin (POST { cava, prueba?, tipo? }); si no, 401. La misma corrida del cron manda después
 // el mail de colección vertical (api/_lib/verticales.ts); el Admin lo pide con tipo=vertical.
-// Con ?action= (GET: list, detail, usuarios, comprasMes, vinos, cambiosCuota · POST: cambioCuotaVisto, cambioCuotaCancelar, updateCava, updateUsuario, addSocio, upsertGuarda, createPago, createCava, updateLinea, addLinea, deleteLinea):
+// Con ?action= (GET: list, detail, usuarios, comprasMes, vinos, cambiosCuota, hojaDeRuta · POST: cambioCuotaVisto, cambioCuotaCancelar, updateCava, updateUsuario, addSocio, upsertGuarda, createPago, createCava, updateLinea, addLinea, deleteLinea):
 // cada acción valida la sesión y la casilla Admin; si no es Admin responde 403 y no lee ni escribe nada.
 // El token de escritura de Airtable sólo vive acá (servidor). api/cava.ts (público) no se toca.
 import { FLD, TBL, cavasDe, leerJson, sesionDe, type Usuario } from './_lib/sesion.js';
@@ -15,6 +15,7 @@ import { Mal, addLinea, comprasMes, deleteLinea, updateLinea, vinos } from './_l
 import { P, T_GUARDA, cargarBase, escribir, primerNombre, rotuloNumero, r2, type Base, type CavaPanel } from './_lib/panel.js';
 import { CC, T_CAMBIOS, cambioPendiente, cuotaUSDDelMes, leerCambios } from './_lib/cuota.js';
 import { hoyAR } from './_lib/hoy.js';
+import { leerHojaDeRuta } from './_lib/hoja-ruta.js';
 
 const REC = /^rec[A-Za-z0-9]{14}$/, MES = /^\d{4}-\d{2}$/, DIA = /^\d{4}-\d{2}-\d{2}$/;
 const MEDIOS = ['Transferencia', 'Mercado Pago', 'Efectivo', 'Otro'];
@@ -309,6 +310,7 @@ export default async function handler(req: any, res: any) {
       if (action === 'comprasMes') return res.status(200).json(await comprasMes(rec(String(req.query?.cava ?? ''), 'la cava'), String(req.query?.mes ?? '') || undefined));
       if (action === 'catalogo') return res.status(200).json(await catalogo());   // (no 'vinos': ese ya es el buscador de "+ Agregar vino")
       if (action === 'vinos') return res.status(200).json(await vinos(String(req.query?.q ?? '')));
+      if (action === 'hojaDeRuta') return res.status(200).json(await leerHojaDeRuta());   // la página /club/avancesapp (datos internos: sólo Admin)
       if (action === 'cambiosCuota') return res.status(200).json({ cambios: cambiosNuevos(await cargarBase()) });
       // el estado de un mail en Resend (la prueba del vino escaso) y si el dominio del remitente está verificado
       if (action === 'escasosEstado') {
