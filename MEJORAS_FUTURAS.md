@@ -26,7 +26,7 @@ Ideas y backlog de mejoras para el cotizador y la landing de EDB.
 
 ### Reemplazar imágenes provisorias del Home
 - **Estado:** IDEA
-- **Descripción:** Tres assets a mejorar cuando haya material: (a) barra-evento.jpg es stock de Unsplash, reemplazar por foto de un evento real de EDB; (b) local-barracas-6.jpg es la fachada repetida porque faltaba una foto de interior; (c) confirmar consentimiento de las personas que aparecen en local-barracas-5.jpg (cata grupal con caras identificables).
+- **Descripción:** Dos assets a mejorar cuando haya material: (a) local-barracas-6.jpg es la fachada repetida porque faltaba una foto de interior; (b) confirmar consentimiento de las personas que aparecen en local-barracas-5.jpg (cata grupal con caras identificables). (barra-evento.jpg, la foto de stock de Unsplash, se borró en la ronda Home: ya no la usaba nada.)
 - **Por qué importa:** autenticidad para un ticket alto y prolijidad legal.
 
 ---

@@ -37,3 +37,11 @@ Wizard de 5 pasos para cotizar paquetes de bebidas para eventos (casamientos, cu
 
 ## Mockups de referencia (app del club)
 Los mockups visuales viven en `docs/mockups/` (HTML autónomos, se abren en el navegador). Cuando un prompt diga "mirá docs/mockups/<archivo>", leé ese archivo antes de tocar código. Son guía visual: se implementan con los componentes reales de la app, no se copia el HTML. Antes de cada ronda, traé lo último del repo (`git pull`).
+
+## Home y locales
+La home (`/`) es el mosaico de `src/home/` (`Home.tsx` y `home.css`, armados del diseño «Final · Kraft»: escritorio de 1440 × 800 y celular de 390 × 700, escalados con la unidad `--u`); `/locales` está en `src/locales/Locales.tsx`. Lo que cambia seguido:
+- **Horarios**: `horarios` de cada local en `src/comun/locales.ts`, de domingo (0) a sábado (6): `[abre, cierra]` en horas (`10.5` = 10:30) o `null` si ese día cierra. Los usan la home (abierto/cerrado en vivo) y `/locales` (renglones y JSON-LD).
+- **Feriados y días especiales**: `excepciones` del local, en el mismo archivo, por fecha: `{ '2026-12-25': null, '2026-12-24': [10, 20] }` (`null` = cerrado).
+- **PedidosYa**: `pedidosYa` del local, en el mismo archivo. Vacío = no hay botón; con link, el botón aparece solo mientras el local está abierto.
+- **Box del carrusel**: `box` en `src/home/datos.ts` (`slug` de la tienda, nombre e imagen de respaldo en `public/home/<slug>.jpg`). El nombre, el precio y el stock vienen solos de la tienda por `/api/tienda`; una box sin stock no se muestra.
+- Para ver otro día y hora: `?ahora=AAAA-MM-DDTHH:MM` (hora de Buenos Aires), también en producción.

@@ -8,6 +8,7 @@ import Footer from '../site/Footer';
 import { LOCALES, LISTA_LOCALES, type Local, type LocalId } from '../comun/locales';
 import { textoHorarios, type Semana } from '../comun/horarios';
 import { usePagina } from '../comun/usePagina';
+import { trackClarity, trackGA } from '../app/utils';
 
 // /locales: los dos locales, con el diseño oscuro que tenían en la home vieja.
 // Los datos (dirección, horarios, teléfonos, fotos, reseña) están en src/comun/locales.ts.
@@ -308,6 +309,11 @@ export default function Locales() {
     descripcion: 'Av. Martín García 695, Barracas, y Av. Carabobo 338, Flores. Horarios, teléfonos, cómo llegar y fotos de los dos locales de EDB Estación de Bebidas.',
     canonical: `${SITIO}/locales`,
   });
+
+  useEffect(() => {
+    trackGA('locales_vista');
+    trackClarity('locales_vista');
+  }, []);
 
   useEffect(() => {
     if (!lightbox) return;

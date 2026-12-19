@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import './home.css';
 import {
@@ -8,6 +8,7 @@ import {
 import { useEstadoLocales, esDeDia } from './useEstadoLocales';
 import { useBoxTienda, textoPrecio } from './useBoxTienda';
 import { usePagina } from '../comun/usePagina';
+import { trackClarity, trackGA } from '../app/utils';
 
 // Home de edb.com.ar: el mosaico kraft (Tienda online, Club EDB, Locales y Degustaciones) en una sola pantalla.
 // El diseño es el de la maqueta; los datos están en datos.ts y en src/comun/locales.ts.
@@ -55,6 +56,18 @@ function Mosaico() {
     return () => { document.body.style.backgroundColor = ''; meta.remove(); };
   }, []);
 
+  useEffect(() => { trackGA('home_vista'); trackClarity('home_vista'); }, []);
+
+  // una sola escucha de clics: cada link medible lleva data-ev="destino" o "destino:detalle"
+  const alClic = (e: MouseEvent<HTMLDivElement>) => {
+    const el = (e.target as Element).closest('[data-ev]');
+    if (!el) return;
+    const [destino, ...resto] = (el.getAttribute('data-ev') ?? '').split(':');
+    const detalle = resto.join(':');
+    trackGA('home_clic', detalle ? { destino, detalle } : { destino });
+    trackClarity('home_clic_' + destino);
+  };
+
   // ---- buscador: frase larga si entra (caja de al menos 11,3 veces su alto y pantalla de 1100 o más) ----
   const formRef = useRef<HTMLFormElement>(null);
   const qRef = useRef<HTMLInputElement>(null);
@@ -74,6 +87,8 @@ function Mosaico() {
   const alBuscar = (e: FormEvent<HTMLFormElement>) => {
     const termino = qRef.current?.value.trim() ?? '';
     if (!termino) { e.preventDefault(); qRef.current?.focus(); return; }
+    trackGA('home_busqueda', { termino });
+    trackClarity('home_busqueda');
   };
 
   // ---- EDB Box: scroll nativo; en computadora, flechas de a dos tarjetas ----
@@ -108,7 +123,7 @@ function Mosaico() {
 
   return (
     <div className="hm-fondo">
-      <div className="hm">
+      <div className="hm" onClick={alClic}>
         <header className="hm-cab">
           <a className="hm-pildora" href={INSTAGRAM} target="_blank" rel="noopener noreferrer" data-ev="instagram">Instagram</a>
           <Link className="hm-logo" to="/" aria-label="EDB, inicio">
